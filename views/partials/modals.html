@@ -1,0 +1,52 @@
+<!-- Shared Bootstrap modals included on every page via footer.html:
+    - #errorModal: displays server, validation, or network errors without reloading the page
+    - #confirmModal: asks the user to confirm destructive actions (e.g. deleting a subject) -->
+
+<!-- Error modal: shown by showErrorModal() in public/js/ui.js -->
+<div class="modal fade" id="errorModal" tabindex="-1" aria-labelledby="errorModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <!-- Error modal header -->
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-danger" id="errorModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>Error
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <!-- Error modal body: error items are injected dynamically into #errorModalList -->
+            <div class="modal-body">
+                <div class="alert alert-danger mb-0" role="alert">
+                    <ul id="errorModalList" class="mb-0 ps-3"></ul>
+                </div>
+            </div>
+            <!-- Error modal footer: closes the dialog so the user can fix the form without losing data -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirmation modal: shown by confirmAction() in public/js/ui.js -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <!-- Confirmation modal header -->
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="confirmModalLabel">
+                    <i class="bi bi-question-circle-fill text-urjc me-2" aria-hidden="true"></i>Confirmar acción
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <!-- Confirmation modal body: question text is injected into #confirmModalMessage -->
+            <div class="modal-body">
+                <p id="confirmModalMessage" class="mb-0"></p>
+            </div>
+            <!-- Confirmation modal footer: Cancelar resolves false, Aceptar resolves true -->
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="confirmModalCancel" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="confirmModalAccept">Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
