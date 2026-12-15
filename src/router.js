@@ -405,13 +405,19 @@ function formatTest(test, subjectId) {
         difficultyBadgeClass = 'bg-danger';
     }
 
+    const testId = test._id.toString();
+
     return {
         ...test,
-        _id: test._id.toString(),
+        _id: testId,
         subjectId,
         difficultyLabel,
         difficultyBadgeClass,
-        durationText: test.duration != null ? `${test.duration} min` : ''
+        durationText: test.duration != null ? `${test.duration} min` : '',
+        isEasy: difficulty === 'easy',
+        isMedium: difficulty === 'medium',
+        isHard: difficulty === 'hard',
+        fieldPrefix: `edit-${testId}-`
     };
 }
 
@@ -429,7 +435,8 @@ router.get('/subjects/:id', requireSubject, async (req, res, next) => {
             subject: req.subject,
             tests,
             hasTests: tests.length > 0,
-            isMedium: true
+            isMedium: true,
+            fieldPrefix: 'create-'
         });
     } catch (error) {
         next(error);
@@ -449,7 +456,8 @@ router.get('/subjects/:id/tests/:testId/edit', requireSubject, requireTest, (req
         test: req.test,
         isEasy: difficulty === 'easy',
         isMedium: difficulty === 'medium',
-        isHard: difficulty === 'hard'
+        isHard: difficulty === 'hard',
+        fieldPrefix: 'edit-'
     });
 });
 
