@@ -332,28 +332,74 @@ function handleTestListClick(event) {
 }
 
 /**
- * Handles delegated form submissions inside the tests list (inline edit form).
+ * Handles AJAX deletion of a test item, removing it from the DOM without reloading.
  *
- * @param {SubmitEvent} event - Submit event captured on the tests container.
+ * @param {HTMLFormElement} deleteForm - Submitted delete form inside a test item.
+ * @param {HTMLElement} testsAccordion - Container holding all test items.
+ * @param {HTMLElement|null} noTestsMessage - Empty-state message element.
  */
-async function handleTestListSubmit(event) {
-    const editForm = event.target.closest('.test-edit-form');
-    if (!editForm) {
+async function handleDeleteTestSubmit(deleteForm, testsAccordion, noTestsMessage) {
+    if (deleteForm.dataset.submitting === 'true') {
         return;
     }
 
-    event.preventDefault();
-    const testItem = editForm.closest('.test-item');
+    const testItem = deleteForm.closest('.test-item');
+    const submitButton = deleteForm.querySelector('button[type="submit"]');
 
-    await submitTestForm(editForm, {
-        subjectId: editForm.dataset.subjectId,
-        excludeId: editForm.dataset.testId,
-        onSuccess: (data) => {
-            if (testItem) {
-                replaceTestItemHtml(testItem, data.html);
-            }
+    deleteForm.dataset.submitting = 'true';
+    if (submitButton) {
+        setLoading(submitButton, true);
+    }
+
+    try {
+        const { ok, data } = await sendForm(deleteForm.action, null, 'POST');
+        if (!ok) {
+            showErrorModal(data.errors);
+            return;
         }
-    });
+
+        if (testItem) {
+            testItem.remove();
+        }
+        updateEmptyState(testsAccordion, noTestsMessage);
+    } finally {
+        if (submitButton && submitButton.isConnected) {
+            setLoading(submitButton, false);
+        }
+        deleteForm.dataset.submitting = 'false';
+    }
+}
+
+/**
+ * Handles delegated form submissions inside the tests list (inline edit and delete forms).
+ *
+ * @param {SubmitEvent} event - Submit event captured on the tests container.
+ * @param {HTMLElement} testsAccordion - Container holding all test items.
+ * @param {HTMLElement|null} noTestsMessage - Empty-state message element.
+ */
+async function handleTestListSubmit(event, testsAccordion, noTestsMessage) {
+    const editForm = event.target.closest('.test-edit-form');
+    if (editForm) {
+        event.preventDefault();
+        const testItem = editForm.closest('.test-item');
+
+        await submitTestForm(editForm, {
+            subjectId: editForm.dataset.subjectId,
+            excludeId: editForm.dataset.testId,
+            onSuccess: (data) => {
+                if (testItem) {
+                    replaceTestItemHtml(testItem, data.html);
+                }
+            }
+        });
+        return;
+    }
+
+    const deleteForm = event.target.closest('.test-delete-form');
+    if (deleteForm) {
+        event.preventDefault();
+        await handleDeleteTestSubmit(deleteForm, testsAccordion, noTestsMessage);
+    }
 }
 
 /**
@@ -366,7 +412,9 @@ function initDetailTests() {
 
     if (testsAccordion) {
         testsAccordion.addEventListener('click', handleTestListClick);
-        testsAccordion.addEventListener('submit', handleTestListSubmit);
+        testsAccordion.addEventListener('submit', (event) => {
+            handleTestListSubmit(event, testsAccordion, noTestsMessage);
+        });
     }
 
     if (testsAccordion && createForm) {
