@@ -155,6 +155,25 @@ function renderViewHtml(res, view, data) {
 }
 
 /**
+ * Loads the requested test from MongoDB and verifies that it belongs to the loaded subject.
+ *
+ * @param {import('express').Request} req - Express request object.
+ * @returns {Promise<Object|null>} The found test document, or null when missing or mismatched.
+ */
+async function loadTest(req) {
+    const parsedTestId = parseObjectId(req.params.testId);
+    const test = parsedTestId ? await db.getTest(parsedTestId) : null;
+
+    if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
+        return null;
+    }
+
+    req.testId = parsedTestId;
+    req.test = test;
+    return test;
+}
+
+/**
  * With this function we make sure the test exists and belongs to the subject before proceeding.
  * @param {*} req 
  * @param {*} res 
@@ -163,18 +182,41 @@ function renderViewHtml(res, view, data) {
  */
 async function requireTest(req, res, next) {
     try {
-        const parsedTestId = parseObjectId(req.params.testId);
-        const test = parsedTestId ? await db.getTest(parsedTestId) : null;
+        const test = await loadTest(req);
 
-        if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
+        if (!test) {
             return renderTestNotFound(res, req.params.id);
         }
 
-        req.testId = parsedTestId;
-        req.test = test;
         return next();
     } catch (error) {
         return next(error);
+    }
+}
+
+/**
+ * Ensures the test exists and belongs to the subject for AJAX endpoints, returning a JSON error otherwise.
+ *
+ * @param {import('express').Request} req - Express request object.
+ * @param {import('express').Response} res - Express response object.
+ * @param {import('express').NextFunction} next - Express next middleware function.
+ */
+async function requireTestJson(req, res, next) {
+    try {
+        const test = await loadTest(req);
+
+        if (!test) {
+            return res.status(404).json({
+                errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
+            });
+        }
+
+        return next();
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
+        });
     }
 }
 
@@ -505,24 +547,6 @@ router.get('/subjects/:id', requireSubject, async (req, res, next) => {
 });
 
 /**
- * GET /subjects/:id/tests/:testId/edit
- * Displays the edit form for a test pre-filled with its current values.
- * Verifies that both the subject and test exist, and that the test belongs to this subject.
- */
-router.get('/subjects/:id/tests/:testId/edit', requireSubject, requireTest, (req, res) => {
-    const difficulty = normaliseDifficulty(req.test.difficulty);
-    return res.render('test-form', {
-        pageTitle: 'Editar simulacro',
-        subject: req.subject,
-        test: req.test,
-        isEasy: difficulty === 'easy',
-        isMedium: difficulty === 'medium',
-        isHard: difficulty === 'hard',
-        fieldPrefix: 'edit-'
-    });
-});
-
-/**
  * GET /subjects/:id/tests/available-title
  * Checks whether a test title is available within a subject (used by live AJAX validation).
  * Query parameters:
@@ -549,18 +573,15 @@ router.get('/subjects/:id/tests/available-title', requireSubjectJson, async (req
 });
 
 /**
- * Handles both creating and updating a test.
+ * Shared AJAX handler for creating and updating a test.
  * Validates the submitted form data, persists the test in MongoDB,
- * and returns a JSON payload with the rendered partial for AJAX creation
- * (or renders the legacy feedback page for non-AJAX edit until inline editing replaces it).
+ * and returns a JSON payload containing the rendered test-item partial or validation errors.
  *
  * @param {import('express').Request} req - Express request object.
  * @param {import('express').Response} res - Express response object.
- * @param {import('express').NextFunction} next - Express next middleware function.
  */
-async function saveTest(req, res, next) {
+async function saveTest(req, res) {
     const isEdit = Boolean(req.test);
-    const subjectId = req.params.id;
 
     try {
         const testData = {
@@ -576,47 +597,31 @@ async function saveTest(req, res, next) {
         });
 
         if (!isValid) {
-            if (!isEdit) {
-                return res.status(400).json({ errors });
-            }
-            return renderError(res, {
-                pageTitle: 'Error al actualizar el simulacro',
-                title: 'No se pudo actualizar el simulacro',
-                messages: errors,
-                buttonUrl: `/subjects/${subjectId}/tests/${req.params.testId}/edit`,
-                buttonText: 'Volver a la edición'
-            }, 400);
+            return res.status(400).json({ errors });
         }
 
+        let savedTest;
         if (isEdit) {
-            const updatedTest = await db.updateTest(req.testId, testData);
-            if (!updatedTest) {
-                return renderTestNotFound(res, subjectId);
+            savedTest = await db.updateTest(req.testId, testData);
+            if (!savedTest) {
+                return res.status(404).json({
+                    errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
+                });
             }
-
-            return renderSuccess(res, {
-                pageTitle: 'Simulacro actualizado',
-                title: 'Simulacro actualizado',
-                messages: ['El simulacro se ha actualizado correctamente.'],
-                buttonUrl: `/subjects/${subjectId}`,
-                buttonText: 'Volver a la asignatura'
-            });
+        } else {
+            const insertedId = await db.addTest(req.subjectId, testData);
+            savedTest = await db.getTest(insertedId);
         }
 
-        const insertedId = await db.addTest(req.subjectId, testData);
-        const createdTest = await db.getTest(insertedId);
-        const formattedTest = formatTest(createdTest, req.subjectId.toString());
+        const formattedTest = formatTest(savedTest, req.subjectId.toString());
         const html = await renderViewHtml(res, 'partials/test-item', formattedTest);
 
         return res.status(200).json({ html });
     } catch (error) {
-        if (!isEdit) {
-            console.error(error);
-            return res.status(500).json({
-                errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-            });
-        }
-        return next(error);
+        console.error(error);
+        return res.status(500).json({
+            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
+        });
     }
 }
 
@@ -629,9 +634,9 @@ router.post('/subjects/:id/tests/new', requireSubjectJson, saveTest);
 
 /**
  * POST /subjects/:id/tests/:testId/edit
- * Updates an existing test linked to the subject using the shared save flow.
+ * Updates an existing test inline and responds with the updated rendered partial in JSON.
  */
-router.post('/subjects/:id/tests/:testId/edit', requireSubject, requireTest, saveTest);
+router.post('/subjects/:id/tests/:testId/edit', requireSubjectJson, requireTestJson, saveTest);
 
 
 /**
