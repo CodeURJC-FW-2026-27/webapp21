@@ -559,7 +559,7 @@ async function saveTest(req, res) {
         }
 
         const formattedTest = formatTest(savedTest, req.subjectId.toString());
-        const html = await renderViewHtml(res, 'partials/test-item', formattedTest);
+        const html = await renderViewHtml(res, 'test-item-fragment', formattedTest);
 
         return res.status(200).json({ html });
     } catch (error) {
