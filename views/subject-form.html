@@ -24,7 +24,8 @@
                     {{#isEdit}}Editar asignatura{{/isEdit}}{{^isEdit}}Nueva asignatura{{/isEdit}}
                 </h2>
 
-                <form id="subject-form" action="{{#formAction}}{{formAction}}{{/formAction}}{{^formAction}}/subjects/new{{/formAction}}" method="POST" enctype="multipart/form-data">
+                <form id="subject-form" class="needs-validation" novalidate
+                      data-subject-id="{{subject._id}}" action="{{formAction}}" method="POST" enctype="multipart/form-data">
                     <!-- Subject Name -->
                     <div class="mb-4">
                         <label for="name" class="form-label fw-bold">Título de la asignatura</label>
@@ -37,9 +38,8 @@
                             value="{{subject.name}}" 
                             required 
                             maxlength="100"
-                            pattern="[A-ZÁÉÍÓÚÑ].*" 
-                            title="El nombre de la asignatura debe comenzar con una letra mayúscula."
                         >
+                        <div class="invalid-feedback"></div>
                         <div class="form-text">Debe comenzar obligatoriamente con una letra mayúscula.</div>
                     </div>
 
@@ -55,9 +55,8 @@
                             required 
                             minlength="20" 
                             maxlength="1000"
-                            oninvalid="this.setCustomValidity(this.validity.valueMissing ? 'Por favor, rellena este campo.' : (this.validity.tooShort ? 'La descripción debe tener al menos 20 caracteres (actualmente tiene ' + this.value.length + (this.value.length === 1 ? ' carácter).' : ' caracteres).') : ''))"
-                            oninput="this.setCustomValidity('')"
                         >{{subject.description}}</textarea>
+                        <div class="invalid-feedback"></div>
                         <div class="form-text">Longitud requerida: entre 20 y 1000 caracteres.</div>
                     </div>
 
@@ -71,6 +70,7 @@
                             <option value="3" {{#isCourse3}}selected{{/isCourse3}}>3º Curso</option>
                             <option value="4" {{#isCourse4}}selected{{/isCourse4}}>4º Curso</option>
                         </select>
+                        <div class="invalid-feedback"></div>
                     </div>
 
                     <!-- Semester (1º - 2º) -->
@@ -81,6 +81,7 @@
                             <option value="1" {{#isSemester1}}selected{{/isSemester1}}>Primer cuatrimestre</option>
                             <option value="2" {{#isSemester2}}selected{{/isSemester2}}>Segundo cuatrimestre</option>
                         </select>
+                        <div class="invalid-feedback"></div>
                     </div>
 
                     <!-- Cover Image -->
@@ -88,10 +89,12 @@
                         <label for="image" class="form-label fw-bold">Imagen de portada</label>
                         {{^isEdit}}
                         <input class="form-control" type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp" required>
+                        <div class="invalid-feedback"></div>
                         <div class="form-text">Formatos aceptados: JPG, PNG, GIF, WEBP. Tamaño máximo: 5 MB.</div>
                         {{/isEdit}}
                         {{#isEdit}}
                         <input class="form-control" type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp">
+                        <div class="invalid-feedback"></div>
                         <div class="form-text">Si no eliges imagen se mantiene la actual. Tamaño máximo: 5 MB.</div>
                         {{#subject.image}}
                         <div class="mt-2 d-flex align-items-center gap-3">
@@ -104,7 +107,7 @@
 
                     <!-- Action buttons -->
                     <div class="d-flex gap-2">
-                        <a href="{{#isEdit}}/subjects/{{subject._id}}{{/isEdit}}{{^isEdit}}/{{/isEdit}}" class="btn btn-secondary px-4">Cancelar</a>
+                        <a href="/{{#isEdit}}subjects/{{subject._id}}{{/isEdit}}" class="btn btn-secondary px-4">Cancelar</a>
                         <button type="submit" class="btn btn-urjc px-4">
                             <i class="bi bi-save me-2"></i>Guardar
                         </button>
