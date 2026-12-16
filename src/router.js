@@ -50,24 +50,6 @@ function renderSubjectNotFound(res, buttonUrl = '/', buttonText = 'Volver al ini
 
 
 /**
- * Renders a test not found error page.
- * @param {*} res 
- * @param {*} subjectId 
- * @returns 
- */
-function renderTestNotFound(res, subjectId) {
-    return renderNotFound(
-        res,
-        'Simulacro no encontrado',
-        'No se encontró el simulacro',
-        'El simulacro solicitado no existe o ya ha sido eliminado.',
-        `/subjects/${subjectId}`,
-        'Volver a la asignatura'
-    );
-}
-
-
-/**
  * Loads the requested subject from MongoDB and attaches it to the request object.
  *
  * @param {import('express').Request} req - Express request object.
@@ -155,46 +137,6 @@ function renderViewHtml(res, view, data) {
 }
 
 /**
- * Loads the requested test from MongoDB and verifies that it belongs to the loaded subject.
- *
- * @param {import('express').Request} req - Express request object.
- * @returns {Promise<Object|null>} The found test document, or null when missing or mismatched.
- */
-async function loadTest(req) {
-    const parsedTestId = parseObjectId(req.params.testId);
-    const test = parsedTestId ? await db.getTest(parsedTestId) : null;
-
-    if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
-        return null;
-    }
-
-    req.testId = parsedTestId;
-    req.test = test;
-    return test;
-}
-
-/**
- * With this function we make sure the test exists and belongs to the subject before proceeding.
- * @param {*} req 
- * @param {*} res 
- * @param {*} next 
- * @returns 
- */
-async function requireTest(req, res, next) {
-    try {
-        const test = await loadTest(req);
-
-        if (!test) {
-            return renderTestNotFound(res, req.params.id);
-        }
-
-        return next();
-    } catch (error) {
-        return next(error);
-    }
-}
-
-/**
  * Ensures the test exists and belongs to the subject for AJAX endpoints, returning a JSON error otherwise.
  *
  * @param {import('express').Request} req - Express request object.
@@ -203,14 +145,17 @@ async function requireTest(req, res, next) {
  */
 async function requireTestJson(req, res, next) {
     try {
-        const test = await loadTest(req);
+        const parsedTestId = parseObjectId(req.params.testId);
+        const test = parsedTestId ? await db.getTest(parsedTestId) : null;
 
-        if (!test) {
+        if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
             return res.status(404).json({
                 errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
             });
         }
 
+        req.testId = parsedTestId;
+        req.test = test;
         return next();
     } catch (error) {
         console.error(error);
@@ -641,25 +586,24 @@ router.post('/subjects/:id/tests/:testId/edit', requireSubjectJson, requireTestJ
 
 /**
  * POST /subjects/:id/tests/:testId/delete
- * Deletes a test from the database after verifying that both the parent subject
+ * Deletes a test from the database via AJAX after verifying that both the parent subject
  * and the test exist and that the test belongs to this subject.
  */
-router.post('/subjects/:id/tests/:testId/delete', requireSubject, requireTest, async (req, res, next) => {
+router.post('/subjects/:id/tests/:testId/delete', requireSubjectJson, requireTestJson, async (req, res) => {
     try {
         const deleted = await db.deleteTest(req.testId);
         if (!deleted) {
-            return renderTestNotFound(res, req.params.id);
+            return res.status(404).json({
+                errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
+            });
         }
 
-        return renderSuccess(res, {
-            pageTitle: 'Simulacro eliminado',
-            title: 'Simulacro eliminado',
-            messages: ['El simulacro se ha eliminado correctamente.'],
-            buttonUrl: `/subjects/${req.params.id}`,
-            buttonText: 'Volver a la asignatura'
-        });
+        return res.status(200).json({ deleted: true });
     } catch (error) {
-        return next(error);
+        console.error(error);
+        return res.status(500).json({
+            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
+        });
     }
 });
 
