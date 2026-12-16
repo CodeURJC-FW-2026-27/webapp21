@@ -116,6 +116,11 @@ async function validateTitleUniqueness(titleInput, subjectId, excludeId = null) 
  * @param {string|null} [excludeId=null] - Optional test ID to exclude when editing.
  */
 function attachLiveValidation(form, subjectId, excludeId = null) {
+    if (form.dataset.validationAttached === 'true') {
+        return;
+    }
+    form.dataset.validationAttached = 'true';
+
     const titleInput = form.elements.namedItem('title');
     const descriptionInput = form.elements.namedItem('description');
     const durationInput = form.elements.namedItem('duration');
@@ -192,30 +197,29 @@ function updateEmptyState(testsAccordion, noTestsMessage) {
 }
 
 /**
- * Handles AJAX submission of the create-test form without reloading the detail page.
+ * Shared AJAX submission helper for both creating and editing a test form.
+ * Runs client + AJAX validations, shows the button spinner, sends URL-encoded data,
+ * and shows the error modal on failure without clearing user input.
  *
- * @param {SubmitEvent} event - Form submit event.
- * @param {HTMLElement} testsAccordion - Container where the rendered test item will be appended.
- * @param {HTMLElement|null} noTestsMessage - Empty-state message element.
+ * @param {HTMLFormElement} form - Submitted create or inline-edit test form.
+ * @param {Object} options - Submission options.
+ * @param {string} options.subjectId - Parent subject ID.
+ * @param {string|null} [options.excludeId=null] - Test ID to exclude from title check when editing.
+ * @param {Function} options.onSuccess - Callback executed with the JSON response data on success.
  */
-async function handleCreateTestSubmit(event, testsAccordion, noTestsMessage) {
-    event.preventDefault();
-
-    const form = event.currentTarget;
+async function submitTestForm(form, { subjectId, excludeId = null, onSuccess }) {
     if (form.dataset.submitting === 'true') {
         return;
     }
 
-    const subjectId = form.dataset.subjectId;
     const submitButton = form.querySelector('button[type="submit"]');
-
     form.dataset.submitting = 'true';
     if (submitButton) {
         setLoading(submitButton, true);
     }
 
     try {
-        const isValid = await validateTestForm(form, subjectId);
+        const isValid = await validateTestForm(form, subjectId, excludeId);
         if (!isValid) {
             form.querySelector(':invalid')?.focus();
             return;
@@ -230,16 +234,126 @@ async function handleCreateTestSubmit(event, testsAccordion, noTestsMessage) {
             return;
         }
 
-        testsAccordion.insertAdjacentHTML('beforeend', data.html);
-        updateEmptyState(testsAccordion, noTestsMessage);
-        form.reset();
-        clearFieldErrors(form);
+        onSuccess(data);
     } finally {
         if (submitButton) {
             setLoading(submitButton, false);
         }
         form.dataset.submitting = 'false';
     }
+}
+
+/**
+ * Handles AJAX submission of the create-test form without reloading the detail page.
+ *
+ * @param {SubmitEvent} event - Form submit event.
+ * @param {HTMLElement} testsAccordion - Container where the rendered test item will be appended.
+ * @param {HTMLElement|null} noTestsMessage - Empty-state message element.
+ */
+async function handleCreateTestSubmit(event, testsAccordion, noTestsMessage) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    await submitTestForm(form, {
+        subjectId: form.dataset.subjectId,
+        onSuccess: (data) => {
+            testsAccordion.insertAdjacentHTML('beforeend', data.html);
+            updateEmptyState(testsAccordion, noTestsMessage);
+            form.reset();
+            clearFieldErrors(form);
+        }
+    });
+}
+
+/**
+ * Switches a test item between read-only view and inline edit form.
+ *
+ * @param {HTMLElement} testItem - Accordion item representing the test.
+ * @param {boolean} isEditing - True to open the inline form, false to restore the view.
+ */
+function toggleInlineEdit(testItem, isEditing) {
+    const viewContainer = testItem.querySelector('.test-view');
+    const editForm = testItem.querySelector('.test-edit-form');
+    if (!viewContainer || !editForm) {
+        return;
+    }
+
+    if (isEditing) {
+        attachLiveValidation(editForm, editForm.dataset.subjectId, editForm.dataset.testId);
+        viewContainer.classList.add('d-none');
+        editForm.classList.remove('d-none');
+        editForm.elements.namedItem('title')?.focus();
+    } else {
+        editForm.reset();
+        clearFieldErrors(editForm);
+        editForm.classList.add('d-none');
+        viewContainer.classList.remove('d-none');
+    }
+}
+
+/**
+ * Replaces a test accordion item in the DOM with the freshly server-rendered HTML fragment.
+ *
+ * @param {HTMLElement} testItem - Existing test item element.
+ * @param {string} html - Updated HTML string returned by the server.
+ */
+function replaceTestItemHtml(testItem, html) {
+    const template = document.createElement('template');
+    template.innerHTML = html.trim();
+    const updatedItem = template.content.firstElementChild;
+
+    if (updatedItem) {
+        testItem.replaceWith(updatedItem);
+    }
+}
+
+/**
+ * Handles delegated click events inside the tests list (inline edit and cancel buttons).
+ *
+ * @param {MouseEvent} event - Click event captured on the tests container.
+ */
+function handleTestListClick(event) {
+    const editButton = event.target.closest('.btn-edit-test');
+    if (editButton) {
+        const testItem = editButton.closest('.test-item');
+        if (testItem) {
+            toggleInlineEdit(testItem, true);
+        }
+        return;
+    }
+
+    const cancelButton = event.target.closest('.btn-cancel-edit');
+    if (cancelButton) {
+        const testItem = cancelButton.closest('.test-item');
+        if (testItem) {
+            toggleInlineEdit(testItem, false);
+        }
+    }
+}
+
+/**
+ * Handles delegated form submissions inside the tests list (inline edit form).
+ *
+ * @param {SubmitEvent} event - Submit event captured on the tests container.
+ */
+async function handleTestListSubmit(event) {
+    const editForm = event.target.closest('.test-edit-form');
+    if (!editForm) {
+        return;
+    }
+
+    event.preventDefault();
+    const testItem = editForm.closest('.test-item');
+
+    await submitTestForm(editForm, {
+        subjectId: editForm.dataset.subjectId,
+        excludeId: editForm.dataset.testId,
+        onSuccess: (data) => {
+            if (testItem) {
+                replaceTestItemHtml(testItem, data.html);
+            }
+        }
+    });
 }
 
 /**
@@ -250,14 +364,17 @@ function initDetailTests() {
     const noTestsMessage = document.getElementById('noTestsMessage');
     const createForm = document.getElementById('createTestForm');
 
-    if (!testsAccordion || !createForm) {
-        return;
+    if (testsAccordion) {
+        testsAccordion.addEventListener('click', handleTestListClick);
+        testsAccordion.addEventListener('submit', handleTestListSubmit);
     }
 
-    attachLiveValidation(createForm, createForm.dataset.subjectId);
-    createForm.addEventListener('submit', (event) => {
-        handleCreateTestSubmit(event, testsAccordion, noTestsMessage);
-    });
+    if (testsAccordion && createForm) {
+        attachLiveValidation(createForm, createForm.dataset.subjectId);
+        createForm.addEventListener('submit', (event) => {
+            handleCreateTestSubmit(event, testsAccordion, noTestsMessage);
+        });
+    }
 }
 
 initDetailTests();
