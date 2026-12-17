@@ -275,6 +275,24 @@ router.get(['/subject-form', '/subject-form.html'], (req, res) => {
     return renderSubjectForm(res);
 });
 
+/**
+ * GET /subjects/available-name?name=...&excludeId=...
+ * Tells if a subject name is free, used by the form to check it while the user types.
+ * It must be declared before /subjects/:id, otherwise Express takes "available-name" as an id.
+ */
+router.get('/subjects/available-name', async (req, res) => {
+    try {
+        const { name = '', excludeId = '' } = req.query; //we get the name and excludeId from the query parameters
+        const existingSubject = await db.getSubjectByName(String(name), excludeId || null); //consult the db to see if the name is already used, excluding the subject we are editing if any
+        return res.json({ available: !existingSubject });//return true if the name is available, false if it's already used
+    } catch (error) { //error control 
+        console.error(error); 
+        return res.status(500).json({
+            errors: ['No se pudo comprobar el nombre de la asignatura.']
+        });
+    }
+});
+
 /** Render the shared subject form with the existing values for editing. */
 router.get('/subjects/:id/edit', requireSubject, (req, res) => {
     return renderSubjectForm(res, req.subject, true);
