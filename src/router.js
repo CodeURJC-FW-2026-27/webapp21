@@ -7,6 +7,8 @@ import { validateSubject, validateTest } from './validation.js';
 
 const router = express.Router();
 
+const SUBJECT_NOT_FOUND_MESSAGE = 'La asignatura solicitada no existe o ya ha sido eliminada.';
+const TEST_NOT_FOUND_MESSAGE = 'El simulacro solicitado no existe o ya ha sido eliminado.';
 const INTERNAL_SERVER_ERROR_MESSAGE = 'Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.';
 
 /**
@@ -30,6 +32,24 @@ function sendJsonError(res, status, message) {
 function sendJsonServerError(res, error, message = INTERNAL_SERVER_ERROR_MESSAGE) {
     console.error(error);
     return sendJsonError(res, 500, message);
+}
+
+/**
+ * Sends a standardized 404 JSON response when a subject is not found.
+ *
+ * @param {import('express').Response} res - Express response object.
+ */
+function sendSubjectNotFoundJson(res) {
+    return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
+}
+
+/**
+ * Sends a standardized 404 JSON response when a test is not found or does not belong to the subject.
+ *
+ * @param {import('express').Response} res - Express response object.
+ */
+function sendTestNotFoundJson(res) {
+    return sendJsonError(res, 404, TEST_NOT_FOUND_MESSAGE);
 }
 
 /**
@@ -67,7 +87,7 @@ function renderSubjectNotFound(res, buttonUrl = '/', buttonText = 'Volver al ini
         res,
         'Asignatura no encontrada',
         'No se encontró la asignatura',
-        'La asignatura solicitada no existe o ya ha sido eliminada.',
+        SUBJECT_NOT_FOUND_MESSAGE,
         buttonUrl,
         buttonText
     );
@@ -128,9 +148,7 @@ async function requireSubjectJson(req, res, next) {
         const subject = await loadSubject(req);
 
         if (!subject) {
-            return res.status(404).json({
-                errors: ['La asignatura solicitada no existe o ya ha sido eliminada.']
-            });
+            return sendSubjectNotFoundJson(res);
         }
 
         return next();
@@ -171,9 +189,7 @@ async function requireTestJson(req, res, next) {
         const test = parsedTestId ? await db.getTest(parsedTestId) : null;
 
         if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
-            return res.status(404).json({
-                errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
-            });
+            return sendTestNotFoundJson(res);
         }
 
         req.testId = parsedTestId;
@@ -583,9 +599,7 @@ async function saveTest(req, res) {
         if (isEdit) {
             savedTest = await db.updateTest(req.testId, testData);
             if (!savedTest) {
-                return res.status(404).json({
-                    errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
-                });
+                return sendTestNotFoundJson(res);
             }
         } else {
             const insertedId = await db.addTest(req.subjectId, testData);
@@ -624,9 +638,7 @@ router.post('/subjects/:id/tests/:testId/delete', requireSubjectJson, requireTes
     try {
         const deleted = await db.deleteTest(req.testId);
         if (!deleted) {
-            return res.status(404).json({
-                errors: ['El simulacro solicitado no existe o ya ha sido eliminado.']
-            });
+            return sendTestNotFoundJson(res);
         }
 
         return res.status(200).json({ deleted: true });
