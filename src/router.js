@@ -114,48 +114,59 @@ async function loadSubject(req) {
 }
 
 /**
- * Function to make sure the subject exists before proceeding to the next middleware or route handler.
- * @param {*} req 
- * @param {*} res 
- * @param {*} next 
- * @returns 
+ * Loads the requested test from MongoDB, verifies it belongs to the given subject,
+ * and attaches it to the request object.
+ *
+ * @param {import('express').Request} req - Express request object.
+ * @param {Object} subject - Loaded parent subject document.
+ * @returns {Promise<Object|null>} The found test document, or null when missing/mismatched.
  */
-async function requireSubject(req, res, next) {
-    try {
-        const subject = await loadSubject(req);
+async function loadTest(req, subject) {
+    const parsedTestId = parseObjectId(req.params.testId);
+    const test = parsedTestId ? await db.getTest(parsedTestId) : null;
 
-        if (!subject) {
-            await deleteImage(req.file?.filename);
-            return renderSubjectNotFound(res);
-        }
-
-        return next();
-    } catch (error) {
-        await deleteImage(req.file?.filename);
-        return next(error);
+    if (!test || test.subjectId?.toString() !== subject._id.toString()) {
+        return null;
     }
+
+    req.testId = parsedTestId;
+    req.test = test;
+    return test;
 }
 
 /**
- * Ensures the subject exists for AJAX endpoints, returning a JSON error when missing.
+ * Creates middleware to ensure the requested subject exists before proceeding.
+ * Supports both HTML page responses and JSON responses for AJAX endpoints.
  *
- * @param {import('express').Request} req - Express request object.
- * @param {import('express').Response} res - Express response object.
- * @param {import('express').NextFunction} next - Express next middleware function.
+ * @param {{ json?: boolean }} [options] - Response format options.
+ * @returns {import('express').RequestHandler} Express middleware.
  */
-async function requireSubjectJson(req, res, next) {
-    try {
-        const subject = await loadSubject(req);
+function createRequireSubject({ json = false } = {}) {
+    return async function (req, res, next) {
+        try {
+            const subject = await loadSubject(req);
 
-        if (!subject) {
-            return sendSubjectNotFoundJson(res);
+            if (!subject) {
+                if (json) {
+                    return sendSubjectNotFoundJson(res);
+                }
+                await deleteImage(req.file?.filename);
+                return renderSubjectNotFound(res);
+            }
+
+            return next();
+        } catch (error) {
+            if (json) {
+                return sendJsonServerError(res, error);
+            }
+            await deleteImage(req.file?.filename);
+            return next(error);
         }
-
-        return next();
-    } catch (error) {
-        return sendJsonServerError(res, error);
-    }
+    };
 }
+
+const requireSubject = createRequireSubject();
+const requireSubjectJson = createRequireSubject({ json: true });
 
 /**
  * Renders a Mustache view or partial into an HTML string so it can be sent inside a JSON payload.
@@ -177,7 +188,8 @@ function renderViewHtml(res, view, data) {
 }
 
 /**
- * Ensures the test exists and belongs to the subject for AJAX endpoints, returning a JSON error otherwise.
+ * Ensures both the parent subject and the test exist (and match) for AJAX endpoints,
+ * reusing loadSubject and loadTest to avoid duplicating lookup logic.
  *
  * @param {import('express').Request} req - Express request object.
  * @param {import('express').Response} res - Express response object.
@@ -185,15 +197,16 @@ function renderViewHtml(res, view, data) {
  */
 async function requireTestJson(req, res, next) {
     try {
-        const parsedTestId = parseObjectId(req.params.testId);
-        const test = parsedTestId ? await db.getTest(parsedTestId) : null;
+        const subject = req.subject || await loadSubject(req);
+        if (!subject) {
+            return sendSubjectNotFoundJson(res);
+        }
 
-        if (!test || test.subjectId?.toString() !== req.subject._id.toString()) {
+        const test = await loadTest(req, subject);
+        if (!test) {
             return sendTestNotFoundJson(res);
         }
 
-        req.testId = parsedTestId;
-        req.test = test;
         return next();
     } catch (error) {
         return sendJsonServerError(res, error);
@@ -626,7 +639,7 @@ router.post('/subjects/:id/tests/new', requireSubjectJson, saveTest);
  * POST /subjects/:id/tests/:testId/edit
  * Updates an existing test inline and responds with the updated rendered partial in JSON.
  */
-router.post('/subjects/:id/tests/:testId/edit', requireSubjectJson, requireTestJson, saveTest);
+router.post('/subjects/:id/tests/:testId/edit', requireTestJson, saveTest);
 
 
 /**
@@ -634,7 +647,7 @@ router.post('/subjects/:id/tests/:testId/edit', requireSubjectJson, requireTestJ
  * Deletes a test from the database via AJAX after verifying that both the parent subject
  * and the test exist and that the test belongs to this subject.
  */
-router.post('/subjects/:id/tests/:testId/delete', requireSubjectJson, requireTestJson, async (req, res) => {
+router.post('/subjects/:id/tests/:testId/delete', requireTestJson, async (req, res) => {
     try {
         const deleted = await db.deleteTest(req.testId);
         if (!deleted) {
