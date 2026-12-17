@@ -48,36 +48,12 @@
         <section class="py-5 bg-light">
             <div class="container px-4 px-lg-5">
                 <h2 class="fw-bolder mb-4">Simulacros disponibles</h2>
-                <div class="accordion" id="testsAccordion">
-                    {{! TESTS SECTION }}
+                <div class="accordion" id="testsAccordion" data-subject-id="{{subject._id}}">
                     {{#tests}}
-                    <div class="accordion-item mb-3">
-                        <h3 class="accordion-header">
-                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#test-{{_id}}" aria-expanded="true" aria-controls="test-{{_id}}">
-                                {{title}}
-                            </button>
-                        </h3>
-                        <div id="test-{{_id}}" class="accordion-collapse collapse show">
-                            <div class="accordion-body">
-                                <p>{{description}}</p>
-                                <p class="mb-3">
-                                    <span class="badge {{difficultyBadgeClass}}">{{difficultyLabel}}</span>
-                                    <span class="badge bg-secondary">{{durationText}}</span>
-                                </p>
-                                <div class="d-flex gap-2">
-                                    <a href="/subjects/{{subjectId}}/tests/{{_id}}/edit" class="btn btn-sm btn-outline-dark"><i class="bi-pencil-fill me-1"></i>Editar</a>
-                                    <form action="/subjects/{{subjectId}}/tests/{{_id}}/delete" method="POST" class="d-inline">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi-trash-fill me-1"></i>Borrar</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {{/tests}}
-                    {{^tests}}
-                    <p class="text-muted">Esta asignatura todavía no tiene simulacros</p>
+                    {{> test-item}}
                     {{/tests}}
                 </div>
+                <p id="noTestsMessage" class="text-muted {{#hasTests}}d-none{{/hasTests}}">Esta asignatura todavía no tiene simulacros.</p>
             </div>
         </section>
 
@@ -85,16 +61,16 @@
         <section class="py-5">
             <div class="container px-4 px-lg-5">
                 <h2 class="fw-bolder mb-4">Añadir nuevo simulacro</h2>
-                <form action="/subjects/{{subject._id}}/tests/new" method="POST" class="row g-3">
+                <form id="createTestForm" action="/subjects/{{subject._id}}/tests/new" method="POST" class="row g-3 needs-validation" data-subject-id="{{subject._id}}" novalidate>
                     {{> test-fields}}
                     <div class="col-12">
-                        <button type="submit" class="btn btn-urjc">Crear</button>
+                        <button type="submit" class="btn btn-urjc">Añadir</button>
                     </div>
                 </form>
             </div>
         </section>
 
         {{>footer}} <!-- with mustache we can include partials -->
-        
+        <script type="module" src="/js/detail-tests.js"></script>
     </body>
 </html>
