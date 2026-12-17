@@ -7,6 +7,31 @@ import { validateSubject, validateTest } from './validation.js';
 
 const router = express.Router();
 
+const INTERNAL_SERVER_ERROR_MESSAGE = 'Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.';
+
+/**
+ * Sends a standardized JSON error response for AJAX endpoints.
+ *
+ * @param {import('express').Response} res - Express response object.
+ * @param {number} status - HTTP status code.
+ * @param {string} message - User-facing error message.
+ */
+function sendJsonError(res, status, message) {
+    return res.status(status).json({ errors: [message] });
+}
+
+/**
+ * Logs an unexpected server error and sends a standardized 500 JSON response for AJAX endpoints.
+ *
+ * @param {import('express').Response} res - Express response object.
+ * @param {Error} error - Caught error to log.
+ * @param {string} [message=INTERNAL_SERVER_ERROR_MESSAGE] - User-facing error message.
+ */
+function sendJsonServerError(res, error, message = INTERNAL_SERVER_ERROR_MESSAGE) {
+    console.error(error);
+    return sendJsonError(res, 500, message);
+}
+
 /**
  * Helper to render a standardized 404 error page when a subject or test is not found.
  *
@@ -110,10 +135,7 @@ async function requireSubjectJson(req, res, next) {
 
         return next();
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-        });
+        return sendJsonServerError(res, error);
     }
 }
 
@@ -158,10 +180,7 @@ async function requireTestJson(req, res, next) {
         req.test = test;
         return next();
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-        });
+        return sendJsonServerError(res, error);
     }
 }
 
@@ -528,10 +547,7 @@ router.get('/subjects/:id/tests/available-title', requireSubjectJson, async (req
         const existingTest = await db.getTestByTitle(cleanTitle, req.subjectId, excludeId || null);
         return res.json({ available: !existingTest });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            errors: ['No se pudo comprobar la disponibilidad del título del simulacro.']
-        });
+        return sendJsonServerError(res, error, 'No se pudo comprobar la disponibilidad del título del simulacro.');
     }
 });
 
@@ -581,10 +597,7 @@ async function saveTest(req, res) {
 
         return res.status(200).json({ html });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-        });
+        return sendJsonServerError(res, error);
     }
 }
 
@@ -618,10 +631,7 @@ router.post('/subjects/:id/tests/:testId/delete', requireSubjectJson, requireTes
 
         return res.status(200).json({ deleted: true });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-        });
+        return sendJsonServerError(res, error);
     }
 });
 
