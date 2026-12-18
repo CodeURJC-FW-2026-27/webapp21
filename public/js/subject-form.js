@@ -1,5 +1,5 @@
 // client-side logic of the subject form, the same logic is used for creating and editing a subject
-import { setFieldError, sendForm, debounce } from './ui.js';
+import { setFieldError, sendForm, debounce, setLoading, showErrorModal } from './ui.js';
 import {
     validateSubjectName,
     validateSubjectDescription,
@@ -15,6 +15,7 @@ const subjectId = form.dataset.subjectId;
 const isEdit = subjectId !== '';
 
 const nameInput = document.getElementById('name');
+const submitButton = form.querySelector('button[type="submit"]');
 
 // the other fields, each one with the function that returns its error message ('' if valid)
 const fields = [
@@ -67,16 +68,34 @@ async function validateForm() {
     return form.checkValidity();
 }
 
+// we send the form with fetch, so the page does not reload and the user does not lose the data
+async function saveSubject() {
+    // FormData directly because the form has a file
+    const formData = new FormData(form);
+    const { ok, data } = await sendForm(form.action, formData);
+
+    if (ok) { //error control 
+        window.location = data.redirectUrl;
+    } else {
+        showErrorModal(data.errors);
+        setLoading(submitButton, false);
+    }
+}
+
 form.addEventListener('submit', async (event) => {
-    // we always stop the classic sending because we have to wait for the check of the name
+    // we always stop the classic sending, the form is sent with fetch
     event.preventDefault();
 
     // we mark the form so bootstrap shows the validation styles
     form.classList.add('was-validated');
 
+    // the spinner also disables the button, so the user cannot send the form twice
+    setLoading(submitButton, true);
+
     if (await validateForm()) {
-        // temporary: the next step will send the form with fetch instead
-        form.submit();
+        await saveSubject();
+    } else {
+        setLoading(submitButton, false);
     }
 });
 

@@ -302,32 +302,33 @@ router.get('/subjects/:id/edit', requireSubject, (req, res) => {
 /**
  * Handles both creating and updating a subject.
  * Validates the submitted form data, saves the subject to the database,
- * and renders a success or error page based on the outcome.
+ * and answers with json: { redirectUrl } if it was saved or { errors } if not.
  * @param {*} req 
  * @param {*} res 
- * @param {*} next 
  * @returns 
  */
-async function saveSubject(req, res, next) {
-    const isEdit = Boolean(req.subject);
+async function saveSubject(req, res) {
     const subjectId = req.params.id || null;
+    const isEdit = Boolean(subjectId);
     const uploadedFilename = req.file?.filename;
     let saved = false;
 
     try {
+        const currentSubject = isEdit ? await db.getSubject(subjectId) : null;
+        if (isEdit && !currentSubject) {
+            await deleteImage(uploadedFilename);
+            return res.status(404).json({ //status 404: return a json with the error message if the subject does not exist
+                errors: ['La asignatura solicitada no existe o ya ha sido eliminada.']
+            });
+        }
+
         const { isValid, errors } = await validateSubject(req.body, req.file, {//we use the function validateSubject to check
             isEdit,
             subjectId
         });
         if (!isValid) {
             await deleteImage(uploadedFilename);
-            return renderError(res, {
-                pageTitle: isEdit ? 'Error al actualizar la asignatura' : 'Error al crear la asignatura',
-                title: isEdit ? 'No se pudo actualizar la asignatura' : 'No se pudo crear la asignatura',
-                messages: errors,
-                buttonUrl: isEdit ? `/subjects/${subjectId}/edit` : '/subject-form',
-                buttonText: 'Volver al formulario'
-            }, 400);
+            return res.status(400).json({ errors }); //status 400: return a json with the error messages if the validation fails
         }
 
         const subjectFields = {
@@ -339,49 +340,38 @@ async function saveSubject(req, res, next) {
             ...(uploadedFilename ? { image: uploadedFilename } : {})
         };
 
-        let savedSubjectId;
+        let savedSubjectId = subjectId;
         if (isEdit) {
-            const updatedSubject = await db.updateSubject(subjectId, subjectFields);
-            if (!updatedSubject) {
-                await deleteImage(uploadedFilename);
-                return renderSubjectNotFound(res, `/subjects/${subjectId}/edit`, 'Volver al formulario');
-            }
+            await db.updateSubject(subjectId, subjectFields);
             saved = true;
-            savedSubjectId = updatedSubject._id.toString();
 
-            if (uploadedFilename && req.subject.image && req.subject.image !== uploadedFilename) {
-                await deleteImage(req.subject.image);
+            if (uploadedFilename && currentSubject.image && currentSubject.image !== uploadedFilename) {
+                await deleteImage(currentSubject.image);
             }
         } else {
             savedSubjectId = (await db.addSubject(subjectFields)).toString();
             saved = true;
         }
 
-        return renderSuccess(res, {
-            pageTitle: isEdit ? 'Asignatura actualizada' : 'Asignatura creada',
-            title: isEdit ? 'Asignatura actualizada' : 'Asignatura creada',
-            messages: [isEdit
-                ? 'La asignatura se ha actualizado correctamente.'
-                : 'La asignatura se ha creado correctamente.'],
-            buttonUrl: `/subjects/${savedSubjectId}`,
-            buttonText: 'Ver asignatura'
-        });
+        return res.json({ redirectUrl: `/subjects/${savedSubjectId}` });
     } catch (error) {
         if (!saved) {
             await deleteImage(uploadedFilename);
         }
-        return next(error);
+        console.error(error);
+        return res.status(500).json({ //status 500: return a json with the error message if there was an unexpected server error
+            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
+        });
     }
 }
 
 // Save a new subject after validating all submitted fields on the server.
-router.post('/subjects/new', uploadSingleImage('image', '/subject-form'), saveSubject);
+router.post('/subjects/new', uploadSingleImage('image'), saveSubject);
 
 // Save an edited subject through the same validation and response flow as creation. 
 router.post(
     '/subjects/:id/edit',
-    uploadSingleImage('image', (req) => `/subjects/${req.params.id}/edit`),
-    requireSubject,
+    uploadSingleImage('image'),
     saveSubject
 );
 
