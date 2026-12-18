@@ -3,7 +3,6 @@ import mustacheExpress from 'mustache-express';
 import bodyParser from 'body-parser';
 
 import router from './router.js';
-import { handleMulterError } from './imageStorage.js';
 import { loadSampleData } from './load_data.js';
 import { renderError } from './renderHelpers.js';
 const app = express();
@@ -31,9 +30,6 @@ app.use((req, res) => {
         buttonText: 'Volver al inicio'
     }, 404);
 });
-
-// Global error handler for Multer upload errors
-app.use(handleMulterError);
 
 // Global generic error handler for unexpected server errors
 app.use((err, req, res, next) => {
