@@ -1,0 +1,48 @@
+<!-- Single practice exam accordion item reused by detail.html and AJAX responses -->
+<div class="accordion-item mb-3 test-item" data-test-id="{{_id}}" data-subject-id="{{subjectId}}">
+    <h3 class="accordion-header">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#test-{{_id}}" aria-expanded="true" aria-controls="test-{{_id}}">
+            {{title}}
+        </button>
+    </h3>
+    <div id="test-{{_id}}" class="accordion-collapse collapse show">
+        <div class="accordion-body">
+            <!-- Read-only test content -->
+            <div class="test-view">
+                <p>{{description}}</p>
+                <p class="mb-3">
+                    <span class="badge {{difficultyBadgeClass}}">{{difficultyLabel}}</span>
+                    <span class="badge bg-secondary">{{durationText}}</span>
+                </p>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-dark btn-edit-test" data-test-id="{{_id}}">
+                        <i class="bi-pencil-fill me-1"></i>Editar
+                    </button>
+                    <form action="/subjects/{{subjectId}}/tests/{{_id}}/delete" method="POST" class="d-inline test-delete-form" data-test-id="{{_id}}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi-trash-fill me-1"></i>Borrar
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Inline edit form (hidden until the user clicks Edit) -->
+            <form
+                action="/subjects/{{subjectId}}/tests/{{_id}}/edit"
+                method="POST"
+                class="row g-3 needs-validation test-edit-form d-none"
+                data-subject-id="{{subjectId}}"
+                data-test-id="{{_id}}"
+                novalidate
+            >
+                {{> test-fields}}
+                <div class="col-12 d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-secondary btn-cancel-edit">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-urjc">
+                        <i class="bi bi-save me-1"></i>Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
