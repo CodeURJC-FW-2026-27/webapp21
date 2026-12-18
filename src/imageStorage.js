@@ -3,7 +3,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { renderError } from './renderHelpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOADS_FOLDER = path.resolve(__dirname, '..', 'uploads');
@@ -71,7 +70,7 @@ export async function deleteImage(filename) {
 /**
  * Checks whether an error was raised by Multer or by the image type filter.
  * @param {Error & { code?: string }} error - Error reported by the upload middleware.
- * @returns {boolean} Whether the error should be rendered as an upload error.
+ * @returns {boolean} Whether the error should be reported as an upload error.
  */
 function isMulterUploadError(error) {
     return error instanceof multer.MulterError || error.code === 'INVALID_FILE_TYPE';
@@ -80,7 +79,7 @@ function isMulterUploadError(error) {
 /**
  * Converts an upload error into a user-facing message.
  * @param {Error & { code?: string }} error - Error reported by Multer or the image type filter.
- * @returns {string} A message suitable for the upload error page.
+ * @returns {string} A message suitable for the error dialog.
  */
 function getMulterErrorMessage(error) {
     if (error.code === 'LIMIT_FILE_SIZE') {
@@ -96,13 +95,12 @@ function getMulterErrorMessage(error) {
 }
 
 /**
- * Express middleware wrapper for single image upload with automatic error handling.
+ * Express middleware wrapper for single image upload, upload errors are answered as json.
  *
  * @param {string} [fieldName='image'] - The form input field name.
- * @param {string|((req: import('express').Request) => string)} [errorButtonUrl] - Error page destination, or a function that derives it from the request.
  * @returns {import('express').RequestHandler}
  */
-export function uploadSingleImage(fieldName = 'image', errorButtonUrl = null) {
+export function uploadSingleImage(fieldName = 'image') {
     const uploadMiddleware = upload.single(fieldName);
 
     return (req, res, next) => {
@@ -111,35 +109,9 @@ export function uploadSingleImage(fieldName = 'image', errorButtonUrl = null) {
                 if (!isMulterUploadError(err)) {
                     return next(err);
                 }
-                const buttonUrl = typeof errorButtonUrl === 'function'
-                    ? errorButtonUrl(req)
-                    : errorButtonUrl || req.headers.referer || '/';
-
-                return renderError(res, {
-                    pageTitle: 'Error en la subida de imagen',
-                    title: 'Archivo no válido',
-                    messages: [getMulterErrorMessage(err)],
-                    buttonUrl,
-                    buttonText: 'Volver'
-                }, 400);
+                return res.status(400).json({ errors: [getMulterErrorMessage(err)] });
             }
             next();
         });
     };
-}
-
-/**
- * Express error-handling middleware for Multer errors.
- */
-export function handleMulterError(err, req, res, next) {
-    if (isMulterUploadError(err)) {
-        return renderError(res, {
-            pageTitle: 'Error en la subida de imagen',
-            title: 'Archivo no válido',
-            messages: [getMulterErrorMessage(err)],
-            buttonUrl: req.headers.referer || '/',
-            buttonText: 'Volver'
-        }, 400);
-    }
-    next(err);
 }
