@@ -413,9 +413,7 @@ async function saveSubject(req, res) {
         const currentSubject = isEdit ? await db.getSubject(subjectId) : null;
         if (isEdit && !currentSubject) {
             await deleteImage(uploadedFilename);
-            return res.status(404).json({ //status 404: return a json with the error message if the subject does not exist
-                errors: ['La asignatura solicitada no existe o ya ha sido eliminada.']
-            });
+            return sendSubjectNotFoundJson(res);
         }
 
         const { isValid, errors } = await validateSubject(req.body, req.file, {//we use the function validateSubject to check
@@ -454,10 +452,7 @@ async function saveSubject(req, res) {
         if (!saved) {
             await deleteImage(uploadedFilename);
         }
-        console.error(error);
-        return res.status(500).json({ //status 500: return a json with the error message if there was an unexpected server error
-            errors: ['Se ha producido un error interno en el servidor. Por favor, inténtalo de nuevo más tarde.']
-        });
+        return sendJsonServerError(res, error);
     }
 }
 
