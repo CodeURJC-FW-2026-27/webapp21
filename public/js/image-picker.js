@@ -53,6 +53,8 @@ export function initImagePicker(form, { isEdit = false } = {}) {
             hidePreview();
             if (!isEdit && form.classList.contains('was-validated')) {
                 setFieldError(imageInput, validateImageFile(null, true));
+            } else {
+                setFieldError(imageInput, '');
             }
             return;
         }

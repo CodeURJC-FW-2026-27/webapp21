@@ -1,5 +1,6 @@
 // client-side logic of the subject form, the same logic is used for creating and editing a subject
 import { setFieldError, sendForm, debounce, setLoading, showErrorModal } from './ui.js';
+import { initImagePicker } from './image-picker.js';
 import {
     validateSubjectName,
     validateSubjectDescription,
@@ -13,6 +14,9 @@ const form = document.getElementById('subject-form');
 //the subject id is empty when we are creating, so if it's not empty we are editing
 const subjectId = form.dataset.subjectId;
 const isEdit = subjectId !== '';
+
+// enable image preview, remove button and drag-and-drop on the cover image field
+initImagePicker(form, {isEdit});
 
 const nameInput = document.getElementById('name');
 const submitButton = form.querySelector('button[type="submit"]');
