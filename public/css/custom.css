@@ -97,7 +97,19 @@ card was half-cut so we did some research and we found out that we could use scr
   font-size: 3.5rem;
 }
 
-.subject-thumbnail-preview {
-  height: 70px;
+.image-dropzone {
+  border: 2px dashed var(--urjc-border);
+  background-color: var(--urjc-gray-light);
+  transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out;
+}
+
+.image-dropzone.is-dragover {
+  border-color: var(--urjc-red);
+  background-color: rgba(203, 0, 23, 0.05);
+}
+
+.subject-image-preview {
+  max-height: 150px;
+  max-width: 240px;
   object-fit: cover;
 }
