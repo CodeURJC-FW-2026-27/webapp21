@@ -157,5 +157,242 @@
         "duration": 60
       }
     ]
+  },
+  {
+    "name": "Introducción a la Programación",
+    "description": "Fundamentos de programación imperativa en Pascal: elementos básicos del lenguaje, instrucciones estructuradas, diseño modular mediante subprogramas, manejo de arrays, introducción a la recursividad y gestión de registros y ficheros.",
+    "courseYear": "1",
+    "semester": "1",
+    "image": "introduccion-programacion.jpg",
+    "tests": [
+      {
+        "title": "Conceptos básicos de recursividad",
+        "description": "Diseño y traza de subprogramas recursivos en Pascal, identificación de casos base, llamadas recursivas y análisis de la pila de ejecución.",
+        "difficulty": "Medium",
+        "duration": 60
+      },
+      {
+        "title": "Algoritmos con arrays",
+        "description": "Resolución de problemas complejos de recorrido, búsqueda, ordenación e inserción sobre vectores y matrices unidimensionales y bidimensionales.",
+        "difficulty": "Hard",
+        "duration": 75
+      }
+    ]
+  },
+  {
+    "name": "Matemática Discreta y Álgebra",
+    "description": "Matrices y sistemas de ecuaciones lineales, espacios vectoriales, aplicaciones lineales, diagonalización de endomorfismos, aritmética entera y modular, introducción a la combinatoria y teoría de grafos.",
+    "courseYear": "1",
+    "semester": "1",
+    "image": "matematica-discreta.jpg",
+    "tests": [
+      {
+        "title": "Sistema generador, base y cambio de base",
+        "description": "Comprobación de independencia lineal, cálculo de bases y dimensiones de subespacios vectoriales y construcción de matrices de cambio de base.",
+        "difficulty": "Easy",
+        "duration": 45
+      },
+      {
+        "title": "Aritmética modular y congruencias",
+        "description": "Algoritmo extendido de Euclides, resolución de ecuaciones diofánticas y sistemas de congruencias lineales mediante el teorema chino del resto.",
+        "difficulty": "Hard",
+        "duration": 75
+      },
+      {
+        "title": "Caminos y grafos conexos",
+        "description": "Análisis de conectividad en grafos, ciclos eulerianos y hamiltonianos, árboles generadores y representación matricial de caminos.",
+        "difficulty": "Hard",
+        "duration": 90
+      }
+    ]
+  },
+  {
+    "name": "Cálculo",
+    "description": "Estudio riguroso de funciones reales, límites y continuidad, cálculo diferencial de una variable, cálculo integral de una variable y análisis de sucesiones y series numéricas.",
+    "courseYear": "1",
+    "semester": "2",
+    "image": "calculo.jpg",
+    "tests": [
+      {
+        "title": "Integrales de Riemann",
+        "description": "Cálculo de primitivas, integrabilidad de Riemann, teorema fundamental del cálculo, regla de Barrow y aplicaciones al cálculo de áreas y volúmenes.",
+        "difficulty": "Medium",
+        "duration": 60
+      },
+      {
+        "title": "Convergencia de sucesiones de números reales",
+        "description": "Estudio del límite de sucesiones monótonas y acotadas, criterio de Stolz, subsucesiones y determinación del carácter convergente o divergente.",
+        "difficulty": "Hard",
+        "duration": 75
+      }
+    ]
+  },
+  {
+    "name": "Programación Orientada a Objetos",
+    "description": "Introducción a la programación orientada a objetos y al lenguaje Java, herencia y genericidad, el paquete java.lang, diseño de clases, estructuras de datos predefinidas, entrada/salida e interfaces de usuario.",
+    "courseYear": "2",
+    "semester": "1",
+    "image": "poo.jpg",
+    "tests": [
+      {
+        "title": "Interfaces gráficas de usuario (GUI) en Java",
+        "description": "Diseño de ventanas, contenedores, gestores de distribución y programación dirigida por eventos para la construcción de interfaces gráficas en Java.",
+        "difficulty": "Hard",
+        "duration": 90
+      },
+      {
+        "title": "Herencia de clases y polimorfismo dinámico",
+        "description": "Jerarquías de clases, sobrescritura de métodos, enlace dinámico, clases abstractas e implementación de interfaces en Java.",
+        "difficulty": "Easy",
+        "duration": 45
+      },
+      {
+        "title": "La clase Object y clases envoltorio",
+        "description": "Uso y redefinición de equals, hashCode y toString en java.lang.Object, junto con el manejo de clases wrapper y autoboxing.",
+        "difficulty": "Medium",
+        "duration": 60
+      }
+    ]
+  },
+  {
+    "name": "Arquitectura e Ingeniería de Computadores",
+    "description": "Fundamentos de arquitectura de computadores, unidad aritmético-lógica, camino de datos y control, jerarquía de memoria, periféricos y técnicas de gestión de entrada/salida, buses y arquitecturas avanzadas.",
+    "courseYear": "2",
+    "semester": "1",
+    "image": "arquitectura-computadores.jpg",
+    "tests": [
+      {
+        "title": "Memoria caché y memoria virtual",
+        "description": "Correspondencia directa y asociativa en memoria caché, políticas de reemplazo y escritura, traducción de direcciones y tablas de páginas.",
+        "difficulty": "Medium",
+        "duration": 60
+      },
+      {
+        "title": "Paralelismo a nivel de procesador y paralelismo de datos",
+        "description": "Arquitecturas segmentadas, riesgos de datos y control, procesadores superescalares, instrucciones SIMD y procesadores vectoriales.",
+        "difficulty": "Hard",
+        "duration": 75
+      }
+    ]
+  },
+  {
+    "name": "Redes de Computadores",
+    "description": "Arquitectura de protocolos de red y pila TCP/IP: introducción a las redes de computadores, capa de aplicación, capa de transporte, capa de red y capas de enlace y física.",
+    "courseYear": "2",
+    "semester": "2",
+    "image": "redes-computadores.jpg",
+    "tests": [
+      {
+        "title": "Protocolos de aplicación: FTP y DNS",
+        "description": "Funcionamiento de las conexiones de control y datos en FTP, resolución iterativa y recursiva de nombres en DNS y tipos de registros.",
+        "difficulty": "Medium",
+        "duration": 60
+      },
+      {
+        "title": "Conceptos básicos de redes de computadores",
+        "description": "Topologías de red, conmutación de paquetes frente a conmutación de circuitos, retardos de transmisión y modelo de referencia OSI.",
+        "difficulty": "Easy",
+        "duration": 45
+      }
+    ]
+  },
+  {
+    "name": "Análisis e Ingeniería de Requisitos",
+    "description": "Introducción a la ingeniería del software y a la ingeniería de requisitos, técnicas de extracción, especificación formal y estructurada, análisis de conflictos y validación de requisitos.",
+    "courseYear": "2",
+    "semester": "2",
+    "image": "ingenieria-requisitos.jpg",
+    "tests": [
+      {
+        "title": "Modelado con diagramas UML",
+        "description": "Elaboración e interpretación de diagramas de casos de uso, diagramas de clases de análisis y diagramas de actividad en UML.",
+        "difficulty": "Easy",
+        "duration": 50
+      },
+      {
+        "title": "Clasificación de requisitos funcionales y no funcionales",
+        "description": "Identificación y redacción precisa de requisitos funcionales, restricciones de calidad, criterios de aceptación y trazabilidad.",
+        "difficulty": "Easy",
+        "duration": 45
+      }
+    ]
+  },
+  {
+    "name": "Diseño y Arquitectura del Software",
+    "description": "Concepto de arquitectura software y principios de diseño, estilos arquitectónicos y patrones de diseño, decisiones de diseño y conocimiento arquitectónico, y evaluación de atributos de calidad con el método ATAM.",
+    "courseYear": "3",
+    "semester": "1",
+    "image": "arquitectura-software.jpg",
+    "tests": [
+      {
+        "title": "Evaluación de calidad aplicando método ATAM e IA generativa",
+        "description": "Construcción de árboles de utilidad, identificación de puntos de sensibilidad y compromiso arquitectónico mediante ATAM apoyado en IA generativa.",
+        "difficulty": "Medium",
+        "duration": 75
+      }
+    ]
+  },
+  {
+    "name": "Calidad del Software",
+    "description": "Fundamentos de calidad del software, análisis interno del código y deuda técnica, diseño y automatización de pruebas de software, y cultura DevOps orientada a la calidad continua.",
+    "courseYear": "3",
+    "semester": "2",
+    "image": "calidad-software.jpg",
+    "tests": [
+      {
+        "title": "Principios SOLID y code smells",
+        "description": "Detección de malos olores en el código, técnicas de refactorización segura y aplicación práctica de los cinco principios SOLID.",
+        "difficulty": "Medium",
+        "duration": 60
+      },
+      {
+        "title": "Pruebas unitarias, de integración y de interfaz",
+        "description": "Estrategias de testing automatizado, cobertura de código, uso de dobles de prueba y validación end-to-end de interfaces de usuario.",
+        "difficulty": "Easy",
+        "duration": 45
+      },
+      {
+        "title": "Pipelines de integración continua y despliegue automatizado",
+        "description": "Configuración de flujos CI/CD, ejecución automática de suites de pruebas, análisis estático de calidad y despliegue continuo.",
+        "difficulty": "Easy",
+        "duration": 50
+      }
+    ]
+  },
+  {
+    "name": "Ingeniería de Sistemas de Información",
+    "description": "Introducción y seguridad en los sistemas de información, alineación con la empresa, sistemas ERP y CRM, conceptos avanzados e implementación de sistemas de información y Business Intelligence.",
+    "courseYear": "4",
+    "semester": "1",
+    "image": "sistemas-informacion.jpg",
+    "tests": [
+      {
+        "title": "Fundamentos de los sistemas de información",
+        "description": "Tipos de sistemas de información empresariales, ciclo de vida, arquitectura organizativa y principios de seguridad de la información.",
+        "difficulty": "Easy",
+        "duration": 45
+      },
+      {
+        "title": "Conceptos avanzados en sistemas de información",
+        "description": "Integración de plataformas ERP y CRM, implantación en entornos corporativos, almacenes de datos y cuadros de mando de Business Intelligence.",
+        "difficulty": "Hard",
+        "duration": 90
+      }
+    ]
+  },
+  {
+    "name": "Programación Concurrente",
+    "description": "Introducción al paradigma concurrente, relaciones entre procesos de competencia y cooperación, seguridad entre hilos (thread safety) y ejecución de tareas orientada al rendimiento y la escalabilidad.",
+    "courseYear": "4",
+    "semester": "2",
+    "image": "programacion-concurrente.jpg",
+    "tests": [
+      {
+        "title": "Compartición de objetos y bloques de construcción",
+        "description": "Visibilidad de memoria, publicación segura de objetos, colecciones concurrentes, sincronizadores, cerrojos y prevención de condiciones de carrera.",
+        "difficulty": "Hard",
+        "duration": 90
+      }
+    ]
   }
 ]
