@@ -1,7 +1,7 @@
 import express from 'express';
 import * as db from './database.js';
 import { parseObjectId } from './database.js';
-import { renderSuccess, renderError } from './renderHelpers.js';
+import { renderError } from './renderHelpers.js';
 import { uploadSingleImage, deleteImage } from './imageStorage.js';
 import { validateSubject, validateTest } from './validation.js';
 
@@ -655,30 +655,20 @@ router.post('/subjects/:id/tests/:testId/delete', requireTestJson, async (req, r
     }
 });
 
-/**
- * POST /subjects/:id/delete
- * Deletes the subject, its separately stored tests, and its uploaded image.
- * Returns a 404 message page when the subject ID is invalid or no subject exists.
- */
-router.post('/subjects/:id/delete', requireSubject, async (req, res, next) => {
+// POST /subjects/:id/delete: deletes the subject, its tests and its image, answering JSON for AJAX
+router.post('/subjects/:id/delete', requireSubjectJson, async (req, res) => {
     try {
         const deletedSubject = await db.deleteSubject(req.subjectId);
         if (!deletedSubject) {
-            return renderSubjectNotFound(res);
+            return sendSubjectNotFoundJson(res);
         }
 
         await db.deleteTestsBySubjectId(req.subjectId);
         await deleteImage(deletedSubject.image);
 
-        return renderSuccess(res, {
-            pageTitle: 'Asignatura eliminada',
-            title: 'Asignatura eliminada',
-            messages: ['La asignatura se ha eliminado correctamente.'],
-            buttonUrl: '/',
-            buttonText: 'Ir a la página principal'
-        });
+        return res.status(200).json({ redirectUrl: '/' });
     } catch (error) {
-        return next(error);
+        return sendJsonServerError(res, error);
     }
 });
 export default router;
