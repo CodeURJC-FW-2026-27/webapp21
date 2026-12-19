@@ -1,0 +1,23 @@
+<div class="col mb-5">
+    <div class="card h-100 shadow-sm border-0">
+        <!-- Subject image -->
+        <img class="card-img-top" src="/uploads/{{image}}" alt="Imagen de {{name}}" />
+        <!-- Subject details -->
+        <div class="card-body p-4">
+            <div class="text-center">
+                <!-- Subject name -->
+                <h5 class="fw-bolder">{{name}}</h5>
+                <!-- Subject course year and semester -->
+                <p class="text-muted mb-2">{{courseYear}}º Curso &middot; {{semester}}º Cuatrimestre</p>
+                <!-- Subject description -->
+                <p>{{description}}</p>
+            </div>
+        </div>
+        <!-- Subject actions -->
+        <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
+            <div class="text-center">
+                <a class="btn btn-outline-dark mt-auto" href="/subjects/{{_id}}">Ver detalles</a>
+            </div>
+        </div>
+    </div>
+</div>
