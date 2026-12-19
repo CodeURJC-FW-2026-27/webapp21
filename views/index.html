@@ -52,30 +52,14 @@
             {{/hasFilters}}
 
             <!-- Subjects grid: 1 column on mobile, 2 on md, 3 on lg. Each card links to the detail page of its subject -->
-            <div class="row gx-4 gx-lg-5 row-cols-1 row-cols-md-2 row-cols-lg-3 justify-content-center">
+            <div id="subjectsGrid"
+                class="row gx-4 gx-lg-5 row-cols-1 row-cols-md-2 row-cols-lg-3 justify-content-center"
+                data-current-page="{{currentPage}}"
+                data-has-more="{{hasMore}}"
+                data-search="{{search}}"
+                data-course="{{course}}">
                 {{#subjects}}
-                <div class="col mb-5">
-                    <div class="card h-100 shadow-sm border-0">
-                        <!-- Subject image-->
-                        <img class="card-img-top" src="/uploads/{{image}}" alt="Imagen de {{name}}" />
-                        <!-- Subject details-->
-                        <div class="card-body p-4">
-                            <div class="text-center">
-                                <!-- Subject name-->
-                                <h5 class="fw-bolder">{{name}}</h5>
-                                <!-- Subject course year and semester, with mustache we can render this data-->
-                                <p class="text-muted mb-2">{{courseYear}}º Curso &middot; {{semester}}º Cuatrimestre</p>
-                                <!-- Subject description-->
-                                <p>{{description}}</p>
-                            </div>
-                        </div>
-                        <!-- Subject actions-->
-                        <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                            <div class="text-center"><a class="btn btn-outline-dark mt-auto"
-                                    href="/subjects/{{_id}}">Ver detalles</a></div>
-                        </div>
-                    </div>
-                </div>
+                {{> subject-card}}
                 {{/subjects}}
                 {{^hasSubjects}}
                 <div class="col-12 text-center py-5">
@@ -87,27 +71,16 @@
                 </div>
                 {{/hasSubjects}}
             </div>
-            <!-- Pagination controls -->
-            {{#hasPagination}}
-            <nav aria-label="Paginación de asignaturas" class="mt-4">
-                <ul class="pagination justify-content-center">
-                    <li class="page-item {{^hasPrev}}disabled{{/hasPrev}}">
-                        <a class="page-link" href="{{prevUrl}}" {{^hasPrev}}tabindex="-1" aria-disabled="true"
-                            {{/hasPrev}}>Anterior</a>
-                    </li>
 
-                    {{#pages}}
-                    <li class="page-item {{#active}}active{{/active}}" {{#active}}aria-current="page" {{/active}}>
-                        <a class="page-link" href="{{url}}">{{number}}</a>
-                    </li>
-                    {{/pages}}
-                    <li class="page-item {{^hasNext}}disabled{{/hasNext}}">
-                        <a class="page-link" href="{{nextUrl}}" {{^hasNext}}tabindex="-1" aria-disabled="true"
-                            {{/hasNext}}>Siguiente</a>
-                    </li>
-                </ul>
-            </nav>
-            {{/hasPagination}}
+            <!-- Loading spinner shown while fetching the next page -->
+            <div id="scrollSpinner" class="text-center my-4 d-none">
+                <div class="spinner-border text-urjc" role="status">
+                    <span class="visually-hidden">Cargando más asignaturas...</span>
+                </div>
+            </div>
+
+            <!-- Sentinel for infinite scroll -->
+            <div id="scrollSentinel"></div>
         </div>
 
 
@@ -155,6 +128,7 @@
         </div>
     </section>
     {{>footer}} <!-- with mustache we can include partials -->
+    <script type="module" src="/js/infinite-scroll.js"></script>
 </body>
 
 </html>

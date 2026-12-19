@@ -1,7 +1,7 @@
 import express from 'express';
 import * as db from './database.js';
 import { parseObjectId } from './database.js';
-import { renderSuccess, renderError } from './renderHelpers.js';
+import { renderError } from './renderHelpers.js';
 import { uploadSingleImage, deleteImage } from './imageStorage.js';
 import { validateSubject, validateTest } from './validation.js';
 
@@ -213,46 +213,33 @@ async function requireTestJson(req, res, next) {
     }
 }
 
+// Reads and cleans the subject filter params from req.query (used in GET / and GET /subjects/page)
+function parseSubjectFilters(query) {
+    const search = typeof query.search === 'string' ? query.search.trim() : '';
+    const rawCourse = query.courseYear || query.course || '';
+    const requestedCourse = typeof rawCourse === 'string' ? rawCourse.trim() : '';
+    const courseYear = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
+    const requestedSemester = typeof query.semester === 'string' ? query.semester.trim() : '';
+    const semester = ['1', '2'].includes(requestedSemester) ? requestedSemester : '';
+
+    return { search, courseYear, semester };
+}
+
 // Main route (Home)
 /**
  * GET /
  * Renders the index page with optional filtering by course year and search term.
- * Query parameters:
- * - course: Optional. Filter subjects by course year (1, 2, 3, or 4).
- * - search: Optional. Search term to filter subjects by name (case-insensitive).
- * - page: Optional. Page number for pagination (default is 1).
- * 
- * The route retrieves subjects from the database based on the provided filters and pagination settings.
- * It then renders the 'index' view with the retrieved subjects and additional context for rendering.
- * 
- * PAGINATION SETTINGS:     
- * - PAGE_SIZE: The number of subjects to display per page (defined in database.js).
- * - totalItems: The total number of subjects matching the filters.
- * - totalPages: The total number of pages based on the PAGE_SIZE and totalItems.
- * - currentPage: The current page number being viewed.
- * 
- * The route also constructs an array of page objects for rendering pagination links in the view.
  */
 router.get('/', async (req, res, next) => {
     try {
-        const { page = 1, course = '', search = '' } = req.query;
-        const cleanSearch = typeof search === 'string' ? search.trim() : '';
-        const requestedCourse = typeof course === 'string' ? course.trim() : '';
-        const cleanCourse = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
+        const { page = 1 } = req.query;
+        const { search: cleanSearch, courseYear: cleanCourse } = parseSubjectFilters(req.query);
 
         const { items, totalItems, totalPages, currentPage } = await db.getSubjects({
             page,
             search: cleanSearch,
             courseYear: cleanCourse
         });
-
-        const buildPageURL = (targetPage) => {
-            const params = new URLSearchParams();
-            params.set('page', targetPage);
-            if (cleanCourse) params.set('course', cleanCourse);
-            if (cleanSearch) params.set('search', cleanSearch);
-            return `/?${params.toString()}`;
-        };
 
         const buildFilterURL = (targetCourse) => {
             const params = new URLSearchParams();
@@ -262,17 +249,7 @@ router.get('/', async (req, res, next) => {
             return qs ? `/?${qs}` : '/';
         };
 
-        const pages = [];
-        for (let i = 1; i <= totalPages; i++) {
-            pages.push({
-                number: i,
-                active: i === currentPage,
-                url: buildPageURL(i)
-            });
-        }
-
-        const hasPrev = currentPage > 1;
-        const hasNext = currentPage < totalPages;
+        const hasMore = currentPage < totalPages;
 
         let emptyMessage = 'No se han encontrado asignaturas';
         if (cleanSearch) {
@@ -301,12 +278,7 @@ router.get('/', async (req, res, next) => {
             totalItems,
             totalPages,
             currentPage,
-            pages,
-            hasPagination: totalPages > 1,
-            prevUrl: hasPrev ? buildPageURL(currentPage - 1) : null,
-            nextUrl: hasNext ? buildPageURL(currentPage + 1) : null,
-            hasNext,
-            hasPrev
+            hasMore
         });
     } catch (error) {
         next(error);
@@ -389,6 +361,32 @@ router.get('/subjects/available-name', async (req, res) => {
     }
 });
 
+// GET /subjects/page: returns the next page of subject cards as HTML inside JSON for infinite scroll
+// Declared before /subjects/:id so Express does not treat "page" as an id
+router.get('/subjects/page', async (req, res) => {
+    try {
+        const requestedPage = Number(req.query.page) || 1;
+        const { search, courseYear, semester } = parseSubjectFilters(req.query);
+
+        const { items, totalItems, totalPages, currentPage } = await db.getSubjects({
+            page: requestedPage,
+            search,
+            courseYear,
+            semester
+        });
+
+        // If there are no results or we passed the last page, stop loading
+        if (totalItems === 0 || requestedPage > totalPages) {
+            return res.json({ html: '', hasMore: false });
+        }
+
+        const html = await renderViewHtml(res, 'subject-cards-fragment', { subjects: items });
+        return res.json({ html, hasMore: currentPage < totalPages });
+    } catch (error) {
+        return sendJsonServerError(res, error, 'No se pudieron cargar más asignaturas.');
+    }
+});
+
 /** Render the shared subject form with the existing values for editing. */
 router.get('/subjects/:id/edit', requireSubject, (req, res) => {
     return renderSubjectForm(res, req.subject, true);
@@ -425,21 +423,28 @@ async function saveSubject(req, res) {
             return res.status(400).json({ errors }); //status 400: return a json with the error messages if the validation fails
         }
 
+        const shouldRemoveImage = isEdit && !uploadedFilename && req.body.removeImage === 'true';
+
         const subjectFields = {
             name: req.body.name.trim(),
             description: req.body.description.trim(),
             courseYear: String(req.body.courseYear),
-            semester: String(req.body.semester),
-            //the 3 dots operator is used to conditionally add the image field only if a new image was uploaded
-            ...(uploadedFilename ? { image: uploadedFilename } : {})
+            semester: String(req.body.semester)
         };
+
+        if (uploadedFilename) {
+            subjectFields.image = uploadedFilename;
+        } else if (shouldRemoveImage) {
+            subjectFields.image = '';
+        }
 
         let savedSubjectId = subjectId;
         if (isEdit) {
             await db.updateSubject(subjectId, subjectFields);
             saved = true;
 
-            if (uploadedFilename && currentSubject.image && currentSubject.image !== uploadedFilename) {
+            const replacedImage = uploadedFilename && currentSubject.image && currentSubject.image !== uploadedFilename;
+            if (replacedImage || (shouldRemoveImage && currentSubject.image)) {
                 await deleteImage(currentSubject.image);
             }
         } else {
@@ -645,30 +650,20 @@ router.post('/subjects/:id/tests/:testId/delete', requireTestJson, async (req, r
     }
 });
 
-/**
- * POST /subjects/:id/delete
- * Deletes the subject, its separately stored tests, and its uploaded image.
- * Returns a 404 message page when the subject ID is invalid or no subject exists.
- */
-router.post('/subjects/:id/delete', requireSubject, async (req, res, next) => {
+// POST /subjects/:id/delete: deletes the subject, its tests and its image, answering JSON for AJAX
+router.post('/subjects/:id/delete', requireSubjectJson, async (req, res) => {
     try {
         const deletedSubject = await db.deleteSubject(req.subjectId);
         if (!deletedSubject) {
-            return renderSubjectNotFound(res);
+            return sendSubjectNotFoundJson(res);
         }
 
         await db.deleteTestsBySubjectId(req.subjectId);
         await deleteImage(deletedSubject.image);
 
-        return renderSuccess(res, {
-            pageTitle: 'Asignatura eliminada',
-            title: 'Asignatura eliminada',
-            messages: ['La asignatura se ha eliminado correctamente.'],
-            buttonUrl: '/',
-            buttonText: 'Ir a la página principal'
-        });
+        return res.status(200).json({ redirectUrl: '/' });
     } catch (error) {
-        return next(error);
+        return sendJsonServerError(res, error);
     }
 });
 export default router;

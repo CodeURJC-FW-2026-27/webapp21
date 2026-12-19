@@ -87,22 +87,37 @@
                     <!-- Cover Image -->
                     <div class="mb-4">
                         <label for="image" class="form-label fw-bold">Imagen de portada</label>
-                        {{^isEdit}}
-                        <input class="form-control" type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp" required>
-                        <div class="invalid-feedback"></div>
-                        <div class="form-text">Formatos aceptados: JPG, PNG, GIF, WEBP. Tamaño máximo: 5 MB.</div>
-                        {{/isEdit}}
-                        {{#isEdit}}
-                        <input class="form-control" type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp">
-                        <div class="invalid-feedback"></div>
-                        <div class="form-text">Si no eliges imagen se mantiene la actual. Tamaño máximo: 5 MB.</div>
-                        {{#subject.image}}
-                        <div class="mt-2 d-flex align-items-center gap-3">
-                            <span class="small text-muted">Imagen actual:</span>
-                            <img src="/uploads/{{subject.image}}" alt="{{subject.name}}" class="img-thumbnail subject-thumbnail-preview">
+                        <div id="imageDropZone" class="image-dropzone text-center p-3 mb-2 rounded">
+                            <i class="bi bi-cloud-arrow-up fs-3 text-muted d-block mb-1"></i>
+                            <p class="small text-muted mb-2">Arrastra una imagen aquí o selecciónala desde tu equipo</p>
+                            <input
+                                class="form-control"
+                                type="file"
+                                id="image"
+                                name="image"
+                                accept="image/jpeg,image/png,image/gif,image/webp"
+                                {{^isEdit}}required{{/isEdit}}
+                            >
+                            <div class="invalid-feedback text-start"></div>
                         </div>
-                        {{/subject.image}}
-                        {{/isEdit}}
+                        <input type="hidden" id="removeImage" name="removeImage" value="false">
+                        <div class="form-text">
+                            {{^isEdit}}Formatos aceptados: JPG, PNG, GIF, WEBP. Tamaño máximo: 5 MB.{{/isEdit}}
+                            {{#isEdit}}Si no eliges imagen se mantiene la actual, o puedes quitarla. Tamaño máximo: 5 MB.{{/isEdit}}
+                        </div>
+                        <div id="imagePreviewContainer" class="mt-3 {{^subject.image}}d-none{{/subject.image}}">
+                            <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+                                <img
+                                    id="imagePreview"
+                                    src="{{#subject.image}}/uploads/{{subject.image}}{{/subject.image}}"
+                                    alt="Vista previa de la imagen de portada"
+                                    class="img-thumbnail subject-image-preview"
+                                >
+                                <button type="button" id="removeImageBtn" class="btn btn-outline-danger btn-sm align-self-start align-self-sm-center">
+                                    <i class="bi bi-trash me-1"></i>Quitar imagen
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Action buttons -->
