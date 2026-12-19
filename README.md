@@ -361,3 +361,187 @@ Form page to create a new subject. It includes specific input fields for all its
 3. [src/validation.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/src/validation.js): Implemented and refined server-side test validation (`validateTest`) including duplicate title checks during edits.
 4. [views/index.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/index.html): Added category filter buttons, active filter badges, empty search state message, and pagination links preserving filters.
 5. [views/detail.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/detail.html): Integrated the dynamic test accordion list, edit/delete actions, and the `test-fields` partial for creating tests.
+
+---
+
+## Practice 3: Improving User Experience with JavaScript
+
+### Execution Instructions
+
+#### Prerequisites
+
+* **Node.js:** `v24.0.0` or higher (`"node": ">=24.0.0"` in `package.json`)
+* **npm:** Included with Node.js
+* **MongoDB:** Local MongoDB Community Server running on `mongodb://localhost:27017` (database name: `DBWebApp21`)
+
+#### Steps to Run the Application
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/CodeURJC-FW-2026-27/webapp21.git
+   cd webapp21
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Start MongoDB:**
+   Ensure the MongoDB service (`mongod`) is running on port `27017`.
+   * On Windows (if installed as a service):
+     ```powershell
+     net start MongoDB
+     ```
+   * On macOS / Linux:
+     ```bash
+     sudo systemctl start mongod
+     ```
+   *(If upgrading from Practice 2 with the old 9-subject dataset, drop the `DBWebApp21` database once before starting the server so `load_data.js` automatically seeds all 20 sample subjects, 36 tests, and 20 cover images required to test infinite scroll across 4 pages.)*
+
+4. **Start the server:**
+   ```bash
+   npm start
+   ```
+   *(For development with automatic reload on file changes, you can run `npm run watch`.)*
+
+5. **Open in browser:**
+   Navigate to [http://localhost:3000/](http://localhost:3000/). On first startup, if the database is empty, the server automatically loads the 20 sample subjects, 36 tests, and 20 cover images into MongoDB and the `uploads/` folder.
+
+---
+
+### File Description
+
+#### Backend (`src/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `src/app.js` | Application entry point. Configures Express, static files (`public/` and `/uploads`), Mustache template engine, `bodyParser.urlencoded`, main router, 404 handler, and global error middleware. Loads initial sample data on startup. |
+| `src/database.js` | MongoDB connection and data access layer (`subjects` and `tests` collections). Implements `PAGE_SIZE = 6` pagination (`skip`/`limit`), search/course filtering (`escapeRegex`), safe `ObjectId` parsing (`parseObjectId`), case-insensitive duplicate lookups, and CRUD operations for both entities. |
+| `src/router.js` | Defines SSR page routes and AJAX JSON endpoints: `GET /subjects/page` (paginated HTML fragment + `hasMore` for infinite scroll), `GET /subjects/available-name`, `GET /subjects/:id/tests/available-title`, JSON responses for creating/editing/deleting subjects and tests, server-side image removal on subject edit, and shared JSON error/middleware helpers (`requireSubjectJson`, `requireTestJson`, `renderViewHtml`). Removed the legacy `GET /subjects/:id/tests/:testId/edit` page route. |
+| `src/validation.js` | Server-side form validation (`validateSubject` and `validateTest`) kept active alongside client-side validation to guarantee data integrity and demonstrate server error modals. |
+| `src/imageStorage.js` | Multer configuration (`UPLOADS_FOLDER`), MIME type filtering (JPEG, PNG, GIF, WEBP), 5 MB size limit, unique UUID filename generation, JSON upload error handling (`uploadSingleImage`), and safe file deletion (`deleteImage`). |
+| `src/load_data.js` | Startup seed loader (`loadSampleData`). Checks if MongoDB is empty and populates the 20 sample subjects, 36 linked tests, and 20 cover images from `data/` into `uploads/`. |
+| `src/renderHelpers.js` | View helper (`renderError`) used by 404 routes and non-AJAX server error handlers to render `views/message.html`. |
+
+#### Client-Side JavaScript (`public/js/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `public/js/ui.js` | Shared ES module with UI helpers used across all pages: `showErrorModal`, `confirmAction` (`Promise<boolean>`), `setLoading` (button spinner + disabled state), `sendForm` (`fetch` + JSON + network error handling), `setFieldError`, `clearFieldErrors`, and `debounce`. |
+| `public/js/validation.js` | Shared ES module replicating all server-side subject, test, and image validation rules (`validateSubjectName`, `validateSubjectDescription`, `validateCourseYear`, `validateSemester`, `validateImageFile`, `validateTestTitle`, `validateTestDescription`, `validateTestDifficulty`, `validateTestDuration`). |
+| `public/js/infinite-scroll.js` | Implements catalog infinite scroll on `index.html` using `IntersectionObserver` on `#scrollSentinel`, loading `/subjects/page` with active search/course filters, displaying `#scrollSpinner`, and inserting rendered subject cards dynamically. |
+| `public/js/subject-form.js` | Unified client-side logic for creating and editing subjects: Bootstrap validation, debounced real-time name availability check via AJAX, `FormData` submission without page reload, button spinner, error modal handling, and integration with `image-picker.js`. |
+| `public/js/image-picker.js` | Cover image selector component for `subject-form.html`: instant image preview (`URL.createObjectURL`), "Quitar imagen" button (clearing the input and flagging `removeImage=true` on edit), drag-and-drop via `DataTransfer`, and client-side MIME/size validation. |
+| `public/js/detail-tests.js` | Client-side AJAX CRUD for practice exams (`tests`) on `detail.html` using event delegation: Bootstrap validation, live debounced duplicate-title check, URL-encoded form submission, form reset + dynamic insertion on create, inline edit form toggle and replacement, dynamic removal on delete, and empty-state toggling. |
+| `public/js/detail-subject.js` | Client-side AJAX subject deletion on `detail.html`: intercepts delete submit, prompts with Bootstrap `#confirmModal` (`confirmAction`), shows button spinner (`setLoading`), calls `POST /subjects/:id/delete`, and redirects to `/` on success or opens `#errorModal` on error. |
+| `public/js/bootstrap.bundle.min.js` | Bootstrap 5.2.3 JavaScript bundle (including Popper) powering modals, accordions, and dropdowns. |
+
+#### Views & Templates (`views/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `views/index.html` | Main catalog page using `{{> subject-card}}` inside `#subjectsGrid` with `data-*` pagination/filter attributes, `#scrollSpinner`, `#scrollSentinel`, and `infinite-scroll.js` (manual `.pagination` removed). |
+| `views/detail.html` | Subject detail view with fallback cover placeholder when no image is set, AJAX subject delete form (`detail-subject.js`), test accordion (`{{> test-item}}`), and AJAX test creation form (`detail-tests.js`). |
+| `views/subject-form.html` | Shared Mustache form for creating and editing subjects with Bootstrap validation (`novalidate`, `.needs-validation`, `.invalid-feedback`), drag-and-drop image zone, live preview, "Quitar imagen" button, and hidden `removeImage` input. |
+| `views/subject-cards-fragment.html` | Wrapper view rendering `{{> subject-card}}` for `GET /subjects/page` AJAX responses without `mustache-express` partial cache collisions. |
+| `views/test-item-fragment.html` | Wrapper view rendering `{{> test-item}}` for test creation/edit AJAX responses without `mustache-express` partial cache collisions. |
+| `views/message.html` | Error page retained for non-AJAX 404 routes and unexpected page-level errors. |
+| `views/partials/modals.html` | Shared Bootstrap `#errorModal` and `#confirmModal` included on every page through `footer.html`. |
+| `views/partials/subject-card.html` | Reusable subject card partial with fallback placeholder when a subject has no cover image, shared by `index.html` and `subject-cards-fragment.html`. |
+| `views/partials/test-item.html` | Reusable test accordion item partial containing both the read-only view and the hidden inline edit form (replacing the removed `views/test-form.html` page). |
+| `views/partials/test-fields.html` | Shared test form fields partial updated for Bootstrap validation (`.invalid-feedback`, no inline `oninvalid` handlers), reused by both create and inline-edit test forms. |
+| `views/partials/head.html`, `navbar.html`, `footer.html` | Shared layout partials (`footer.html` now includes `{{> modals}}` and `bootstrap.bundle.min.js`). |
+
+#### Data & Static Assets (`data/`, `public/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `data/data.json` & `data/images/` | Expanded seed dataset with **20 subjects** (covering 4 pages with `PAGE_SIZE = 6`, including 7 subjects in 2nd year to test filtered infinite scroll), **36 practice tests**, and **20 cover images**. |
+| `public/css/custom.css` | Custom URJC brand styling, responsive cover rules, fallback image backgrounds, drag-and-drop zone styles (`.image-dropzone`, `.is-dragover`), and `.subject-image-preview` (obsolete `.pagination` rules removed). |
+| `package.json` | Project metadata, Node engine requirement, npm scripts (`start`, `watch`), and dependencies. |
+
+---
+
+### Demo Video
+
+* **YouTube Video:** *[Pending — replace with Practice 3 YouTube URL]*
+
+---
+
+### Team Participation
+
+#### Irene Ramos Martínez-Campos
+
+**Tasks performed:**
+
+* Extracted reusable test partials (`views/partials/test-item.html` and `views/test-item-fragment.html`), cleaned inline validation attributes from `views/partials/test-fields.html` to adopt Bootstrap validation, and removed the legacy `views/test-form.html` page and its `GET` route.
+* Implemented full AJAX CRUD for practice exams (`tests`) on the subject detail page (`public/js/detail-tests.js`) using event delegation on `#testsAccordion`, including Bootstrap validation, debounced live duplicate-title checks (`GET /subjects/:id/tests/available-title`), automatic form reset and dynamic DOM insertion on create, inline edit form transformation and replacement, dynamic DOM removal with empty-state updates on delete, and button spinners.
+* Refactored backend JSON error handling and lookup middlewares in `src/router.js` (`requireSubjectJson`, `requireTestJson`, `renderViewHtml`, `sendJsonError`, `sendJsonServerError`, `sendSubjectNotFoundJson`, `sendTestNotFoundJson`) for shared reuse across all AJAX endpoints.
+* Resolved a `mustache-express` partial cache collision by rendering AJAX HTML fragments through dedicated wrapper views (`test-item-fragment.html`).
+
+**Most significant commits:**
+
+1. [452dd37 - Extract test-item partial and prepare Bootstrap validation in test-fields](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/452dd376e1b70172d0de44ce6d99c74726a82c0c): Extracted `test-item.html` and updated `test-fields.html` with Bootstrap `.invalid-feedback` blocks.
+2. [120bef4 - Implement AJAX test creation with Bootstrap and live title validation](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/120bef47f7a1deaf423a82fc499eaf567ceb3aa3): Implemented dynamic test creation without page reload, live AJAX title uniqueness checks, and form reset.
+3. [328d669 - Implement inline test editing with shared Bootstrap and AJAX validation](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/328d6695b66855ce871913a3877e3da22bb22352): Replaced the dedicated edit page with inline test editing and dynamic DOM replacement.
+4. [1d3d131 - Implement AJAX test deletion with dynamic DOM removal and empty state](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/1d3d1311583e9552441f8c86fe277dc4d0fd3897): Implemented AJAX test deletion removing items dynamically and updating the empty-state message.
+5. [90fa292 - Render test-item partial via wrapper view to avoid mustache-express cache collision](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/90fa292704f55f3b3ba36304d6e1678601c11acc): Introduced the wrapper view pattern (`test-item-fragment.html`) to prevent Mustache partial cache collisions.
+
+**Files with the most participation:**
+
+1. [public/js/detail-tests.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/detail-tests.js): Implemented client-side AJAX creation, inline editing, deletion, live title validation, and event delegation for tests.
+2. [src/router.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/src/router.js): Implemented JSON test endpoints, availability checks, and shared JSON error/middleware helpers.
+3. [views/partials/test-item.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/partials/test-item.html): Built the reusable accordion item partial with read-only view and inline edit form.
+4. [views/partials/test-fields.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/partials/test-fields.html): Migrated shared test inputs to Bootstrap validation feedback without inline JS handlers.
+5. [views/test-item-fragment.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/test-item-fragment.html): Added the wrapper view used to render test fragments cleanly for AJAX responses.
+
+#### Antonio Manuel Machuca Hortelano
+
+**Tasks performed:**
+
+* Designed and implemented the shared Practice 3 client infrastructure used by the whole team: Bootstrap modals (`views/partials/modals.html`), shared UI/AJAX helpers (`public/js/ui.js`), and shared client-side validation rules (`public/js/validation.js`).
+* Implemented Bootstrap client-side validation and debounced real-time name availability checks (`GET /subjects/available-name`) for the shared subject creation and editing form (`views/subject-form.html`, `public/js/subject-form.js`).
+* Implemented AJAX submission with `FormData`, button loading spinners, and Bootstrap error modal feedback for creating and editing subjects without losing form data, redirecting to the detail page on success.
+* Updated `src/imageStorage.js` (`uploadSingleImage`) and `src/router.js` (`saveSubject`) so Multer upload errors and validation/server errors return standardized JSON responses (`{ errors }`) instead of full HTML error pages.
+
+**Most significant commits:**
+
+1. [90f6228 - Add shared Bootstrap modals for error handling and confirmation](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/90f6228057cb5e12d0d9ea2e37cae78c5e79f473): Added `#errorModal`, `#confirmModal`, and the shared `public/js/ui.js` helper module.
+2. [5c90d9e - Add comprehensive client-side validation rules for subjects and tests](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/5c90d9ea2d231e083b09b0b05636cd901211bfb6): Implemented `public/js/validation.js` mirroring server-side rules for subjects, tests, and images.
+3. [1bd8f0d - Implement client-side validation logic for subject form](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/1bd8f0d98d25adabab1df4ec5f3a4de92e16b26f): Added Bootstrap validation and per-field error feedback on `subject-form.js`.
+4. [31b06c9 - Add asynchronous name availability check for subject form](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/31b06c9214bbcfaa99eca4c6f6d1b390dbf73818): Implemented debounced real-time subject name checks and `GET /subjects/available-name`.
+5. [5d34b37 - Implement AJAX form submission with error handling and loading state](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/5d34b378aed0874e4dee79ba050bce7b36d0ba76): Completed AJAX `FormData` submission, loading spinner, server error modal, and redirect flow.
+
+**Files with the most participation:**
+
+1. [public/js/ui.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/ui.js): Built the shared client-side modal, spinner, `fetch`, validation feedback, and debounce helpers.
+2. [public/js/validation.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/validation.js): Implemented reusable client-side validation functions for subjects, tests, and cover images.
+3. [public/js/subject-form.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/subject-form.js): Implemented real-time name validation, full form validation, and AJAX submission for create/edit.
+4. [views/partials/modals.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/partials/modals.html): Created the shared Bootstrap error and confirmation modals included on every page.
+5. [src/imageStorage.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/src/imageStorage.js): Updated Multer upload error handling (`uploadSingleImage`) to return standardized JSON errors.
+
+#### David Sebastián Sticea Covaciu
+
+**Tasks performed:**
+
+* Expanded the sample dataset in `data/data.json` from 9 to 20 real URJC Software Engineering subjects (with 36 practice tests and 20 cover images in `data/images/`), ensuring 4 full catalog pages (`PAGE_SIZE = 6`) and 7 subjects in 2nd year to demonstrate filtered infinite scroll.
+* Implemented infinite scroll on the home page by extracting `views/partials/subject-card.html` and `views/subject-cards-fragment.html`, adding the MongoDB-backed `GET /subjects/page` JSON endpoint in `src/router.js`, removing manual `.pagination`, and implementing `public/js/infinite-scroll.js` with `IntersectionObserver`, active search/course filters, and a loading spinner.
+* Built the cover image picker component (`public/js/image-picker.js`) and integrated it into `views/subject-form.html` and `public/js/subject-form.js` with instant image preview (`URL.createObjectURL`), a "Quitar imagen" button, drag-and-drop via `DataTransfer`, client-side MIME/size validation, server-side deletion of removed images from `uploads/` during edit (`src/router.js`), and safe fallback placeholders in `subject-card.html` and `detail.html` so no broken images ever appear.
+* Converted subject deletion (`POST /subjects/:id/delete`) to JSON and implemented `public/js/detail-subject.js` using the Bootstrap confirmation modal (`confirmAction`), button spinner (`setLoading`), error modal handling, and redirection to `/` on success.
+
+**Most significant commits:**
+
+1. [860d54d - Added 11 subjects to data.json](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/860d54d50a57f7a459e63399647179131978e1e9): Expanded the seed catalog to 20 URJC Software Engineering subjects and 36 tests covering 4 catalog pages.
+2. [3d6470c - Added GET /subjects/page](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/3d6470c2bdeee94040a841205d51c1cc63396e03): Added the paginated JSON endpoint returning Mustache-rendered subject card fragments and `hasMore`.
+3. [a97b6b2 - Implemented infinite scroll](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/a97b6b28969902220091e277c42ff446fcc2b176): Implemented `public/js/infinite-scroll.js` with `IntersectionObserver`, spinner, active filters, and removal of manual pagination.
+4. [399a116 - Implemented image-picker.js and updated subject-form](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/399a116fe3606633d39a7343224d233bfe43c8ba): Built the cover image picker with live preview, remove button, drag-and-drop, and JS file validation.
+5. [ea4a3ed - Implemented AJAX subject deletion](https://github.com/CodeURJC-FW-2026-27/webapp21/commit/ea4a3eda74ce84193d76b47ddeef9e97a7b15d32): Implemented `public/js/detail-subject.js` with Bootstrap confirmation modal, spinner, AJAX deletion, and redirection to home.
+
+**Files with the most participation:**
+
+1. [public/js/infinite-scroll.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/infinite-scroll.js): Implemented `IntersectionObserver`-based infinite scroll with active search/course filters, spinner, and error modal handling.
+2. [public/js/image-picker.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/image-picker.js): Implemented cover image preview, removal, drag-and-drop (`DataTransfer`), and client-side file type/size validation.
+3. [public/js/detail-subject.js](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/public/js/detail-subject.js): Implemented AJAX subject deletion with Bootstrap confirmation modal, loading spinner, and redirection.
+4. [views/partials/subject-card.html](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/views/partials/subject-card.html): Extracted the reusable subject card partial with fallback placeholder when a subject has no cover image.
+5. [data/data.json](https://github.com/CodeURJC-FW-2026-27/webapp21/blob/main/data/data.json): Expanded the catalog dataset to 20 subjects and 36 practice tests alongside 11 new cover images in `data/images/`.
