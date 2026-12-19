@@ -1,4 +1,4 @@
-// Infinite scroll for the home page subjects catalog using IntersectionObserver and AJAX
+// Infinite scroll for the home page using IntersectionObserver and AJAX
 import { showErrorModal } from './ui.js';
 
 const subjectsGrid = document.getElementById('subjectsGrid');
@@ -14,7 +14,6 @@ if (subjectsGrid && scrollSpinner && scrollSentinel) {
     const activeCourse = subjectsGrid.dataset.course || '';
 
     async function loadMoreSubjects() {
-        // Avoid launching duplicate requests while one is already in flight or when no pages remain
         if (isLoading || !hasMore) {
             return;
         }
@@ -61,7 +60,7 @@ if (subjectsGrid && scrollSpinner && scrollSentinel) {
         }
     }
 
-    // Trigger loading slightly before the sentinel enters the viewport
+    // Load the next page shortly before the sentinel reaches the bottom of the screen
     const observer = new IntersectionObserver(
         (entries) => {
             if (entries[0].isIntersecting) {

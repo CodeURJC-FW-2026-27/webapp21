@@ -1,14 +1,8 @@
-// Reusable image picker component for the subject form: preview, remove button and drag-and-drop
+// Image preview, remove button and drag-and-drop for the subject form
 import { setFieldError } from './ui.js';
 import { validateImageFile } from './validation.js';
 
-/**
- * Initializes image preview, removal and drag-and-drop behavior inside the subject form.
- *
- * @param {HTMLFormElement} form - Subject create/edit form element.
- * @param {{ isEdit?: boolean }} [options] - Form mode options.
- */
-export function initImagePicker(form, { isEdit = false } = {}) {
+export function initImagePicker(form, isEdit = false) {
     const imageInput = document.getElementById('image');
     const dropZone = document.getElementById('imageDropZone');
     const previewContainer = document.getElementById('imagePreviewContainer');
@@ -31,7 +25,7 @@ export function initImagePicker(form, { isEdit = false } = {}) {
 
     function hidePreview() {
         revokePreviewUrl();
-        previewImg.removeAttribute('src');
+        previewImg.src = '';
         previewContainer.classList.add('d-none');
     }
 
@@ -42,6 +36,7 @@ export function initImagePicker(form, { isEdit = false } = {}) {
         previewContainer.classList.remove('d-none');
     }
 
+    // Assign a dropped file to the file input so FormData sends it normally
     function assignFileToInput(file) {
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(file);
@@ -71,12 +66,12 @@ export function initImagePicker(form, { isEdit = false } = {}) {
         removeImageInput.value = 'false';
     }
 
-    // Standard file selection from the file picker dialog
+    // Preview when picking a file with the input
     imageInput.addEventListener('change', () => {
         handleFile(imageInput.files[0]);
     });
 
-    // Clear selected or existing image
+    // Clear the selected or current image
     removeButton.addEventListener('click', () => {
         imageInput.value = '';
         hidePreview();
@@ -89,7 +84,7 @@ export function initImagePicker(form, { isEdit = false } = {}) {
         }
     });
 
-    // Highlight drop zone while dragging a file over it
+    // Drag-and-drop highlight
     for (const eventName of ['dragenter', 'dragover']) {
         dropZone.addEventListener(eventName, (event) => {
             event.preventDefault();
@@ -103,12 +98,12 @@ export function initImagePicker(form, { isEdit = false } = {}) {
         }
     });
 
-    // Accept a file dropped from the OS file explorer and validate its MIME type in JS
+    // Read the dropped file, put it in the input and validate its type in JS
     dropZone.addEventListener('drop', (event) => {
         event.preventDefault();
         dropZone.classList.remove('is-dragover');
 
-        const droppedFile = event.dataTransfer?.files?.[0];
+        const droppedFile = event.dataTransfer && event.dataTransfer.files[0];
         if (!droppedFile) {
             return;
         }

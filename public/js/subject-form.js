@@ -15,8 +15,8 @@ const form = document.getElementById('subject-form');
 const subjectId = form.dataset.subjectId;
 const isEdit = subjectId !== '';
 
-// enable image preview, remove button and drag-and-drop on the cover image field
-initImagePicker(form, {isEdit});
+// enable image preview, remove button and drag-and-drop
+initImagePicker(form, isEdit);
 
 const nameInput = document.getElementById('name');
 const submitButton = form.querySelector('button[type="submit"]');

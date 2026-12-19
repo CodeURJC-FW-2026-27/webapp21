@@ -18,8 +18,15 @@
             <div class="container px-4 px-lg-5">
                 <div class="row gx-4 gx-lg-5 align-items-center">
                     <div class="col-md-5 mb-4 mb-md-0">
-                        <!--Image of the subject needs to be uploaded in the uploads folder-->
-                        <img class="subject-cover rounded" src="/uploads/{{subject.image}}" alt="Imagen de portada de {{subject.name}}" /> 
+                        <!-- Subject image -->
+                        {{#subject.image}}
+                        <img class="subject-cover rounded" src="/uploads/{{subject.image}}" alt="Imagen de portada de {{subject.name}}" />
+                        {{/subject.image}}
+                        {{^subject.image}}
+                        <div class="subject-cover rounded d-flex align-items-center justify-content-center text-muted">
+                            <i class="bi bi-image fs-1"></i>
+                        </div>
+                        {{/subject.image}}
                     </div>
                     <div class="col-md-7">
                         <h2 class="h5 fw-bolder">Descripción de la asignatura</h2>

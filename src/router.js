@@ -213,21 +213,16 @@ async function requireTestJson(req, res, next) {
     }
 }
 
-/**
- * Reads and cleans optional subject filter query parameters shared by GET / and GET /subjects/page.
- *
- * @param {Object} query - Express req.query object.
- * @returns {{ search: string, courseYear: string, semester: string }} Cleaned filter values.
- */
+// Reads and cleans the subject filter params from req.query (used in GET / and GET /subjects/page)
 function parseSubjectFilters(query) {
     const search = typeof query.search === 'string' ? query.search.trim() : '';
-    const rawCourse = query.courseYear ?? query.course ?? '';
+    const rawCourse = query.courseYear || query.course || '';
     const requestedCourse = typeof rawCourse === 'string' ? rawCourse.trim() : '';
     const courseYear = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
     const requestedSemester = typeof query.semester === 'string' ? query.semester.trim() : '';
     const semester = ['1', '2'].includes(requestedSemester) ? requestedSemester : '';
 
-    return {search,courseYear,semester};
+    return { search, courseYear, semester };
 }
 
 // Main route (Home)
@@ -366,11 +361,8 @@ router.get('/subjects/available-name', async (req, res) => {
     }
 });
 
-/**
- * GET /subjects/page?page=N&search=...&courseYear=...&semester=...
- * Returns the requested page of subject cards rendered as HTML inside a JSON response for infinite scroll.
- * Declared before /subjects/:id so Express does not treat "page" as a subject id.
- */
+// GET /subjects/page: returns the next page of subject cards as HTML inside JSON for infinite scroll
+// Declared before /subjects/:id so Express does not treat "page" as an id
 router.get('/subjects/page', async (req, res) => {
     try {
         const requestedPage = Number(req.query.page) || 1;
@@ -383,7 +375,7 @@ router.get('/subjects/page', async (req, res) => {
             semester
         });
 
-        // Stop loading if there are no results or the client asked beyond the last page
+        // If there are no results or we passed the last page, stop loading
         if (totalItems === 0 || requestedPage > totalPages) {
             return res.json({ html: '', hasMore: false });
         }
@@ -433,21 +425,28 @@ async function saveSubject(req, res) {
             return res.status(400).json({ errors }); //status 400: return a json with the error messages if the validation fails
         }
 
+        const shouldRemoveImage = isEdit && !uploadedFilename && req.body.removeImage === 'true';
+
         const subjectFields = {
             name: req.body.name.trim(),
             description: req.body.description.trim(),
             courseYear: String(req.body.courseYear),
-            semester: String(req.body.semester),
-            //the 3 dots operator is used to conditionally add the image field only if a new image was uploaded
-            ...(uploadedFilename ? { image: uploadedFilename } : {})
+            semester: String(req.body.semester)
         };
+
+        if (uploadedFilename) {
+            subjectFields.image = uploadedFilename;
+        } else if (shouldRemoveImage) {
+            subjectFields.image = '';
+        }
 
         let savedSubjectId = subjectId;
         if (isEdit) {
             await db.updateSubject(subjectId, subjectFields);
             saved = true;
 
-            if (uploadedFilename && currentSubject.image && currentSubject.image !== uploadedFilename) {
+            const replacedImage = uploadedFilename && currentSubject.image && currentSubject.image !== uploadedFilename;
+            if (replacedImage || (shouldRemoveImage && currentSubject.image)) {
                 await deleteImage(currentSubject.image);
             }
         } else {

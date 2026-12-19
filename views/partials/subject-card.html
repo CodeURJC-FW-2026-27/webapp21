@@ -1,7 +1,14 @@
 <div class="col mb-5">
     <div class="card h-100 shadow-sm border-0">
         <!-- Subject image -->
+        {{#image}}
         <img class="card-img-top" src="/uploads/{{image}}" alt="Imagen de {{name}}" />
+        {{/image}}
+        {{^image}}
+        <div class="card-img-top d-flex align-items-center justify-content-center text-muted">
+            <i class="bi bi-image fs-1"></i>
+        </div>
+        {{/image}}
         <!-- Subject details -->
         <div class="card-body p-4">
             <div class="text-center">
