@@ -213,32 +213,32 @@ async function requireTestJson(req, res, next) {
     }
 }
 
+/**
+ * Reads and cleans optional subject filter query parameters shared by GET / and GET /subjects/page.
+ *
+ * @param {Object} query - Express req.query object.
+ * @returns {{ search: string, courseYear: string, semester: string }} Cleaned filter values.
+ */
+function parseSubjectFilters(query) {
+    const search = typeof query.search === 'string' ? query.search.trim() : '';
+    const rawCourse = query.courseYear ?? query.course ?? '';
+    const requestedCourse = typeof rawCourse === 'string' ? rawCourse.trim() : '';
+    const courseYear = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
+    const requestedSemester = typeof query.semester === 'string' ? query.semester.trim() : '';
+    const semester = ['1', '2'].includes(requestedSemester) ? requestedSemester : '';
+
+    return {search,courseYear,semester};
+}
+
 // Main route (Home)
 /**
  * GET /
  * Renders the index page with optional filtering by course year and search term.
- * Query parameters:
- * - course: Optional. Filter subjects by course year (1, 2, 3, or 4).
- * - search: Optional. Search term to filter subjects by name (case-insensitive).
- * - page: Optional. Page number for pagination (default is 1).
- * 
- * The route retrieves subjects from the database based on the provided filters and pagination settings.
- * It then renders the 'index' view with the retrieved subjects and additional context for rendering.
- * 
- * PAGINATION SETTINGS:     
- * - PAGE_SIZE: The number of subjects to display per page (defined in database.js).
- * - totalItems: The total number of subjects matching the filters.
- * - totalPages: The total number of pages based on the PAGE_SIZE and totalItems.
- * - currentPage: The current page number being viewed.
- * 
- * The route also constructs an array of page objects for rendering pagination links in the view.
  */
 router.get('/', async (req, res, next) => {
     try {
-        const { page = 1, course = '', search = '' } = req.query;
-        const cleanSearch = typeof search === 'string' ? search.trim() : '';
-        const requestedCourse = typeof course === 'string' ? course.trim() : '';
-        const cleanCourse = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
+        const { page = 1 } = req.query;
+        const { search: cleanSearch, courseYear: cleanCourse } = parseSubjectFilters(req.query);
 
         const { items, totalItems, totalPages, currentPage } = await db.getSubjects({
             page,
@@ -306,7 +306,8 @@ router.get('/', async (req, res, next) => {
             prevUrl: hasPrev ? buildPageURL(currentPage - 1) : null,
             nextUrl: hasNext ? buildPageURL(currentPage + 1) : null,
             hasNext,
-            hasPrev
+            hasPrev,
+            hasMore: hasNext
         });
     } catch (error) {
         next(error);
@@ -386,6 +387,35 @@ router.get('/subjects/available-name', async (req, res) => {
         return res.status(500).json({
             errors: ['No se pudo comprobar el nombre de la asignatura.']
         });
+    }
+});
+
+/**
+ * GET /subjects/page?page=N&search=...&courseYear=...&semester=...
+ * Returns the requested page of subject cards rendered as HTML inside a JSON response for infinite scroll.
+ * Declared before /subjects/:id so Express does not treat "page" as a subject id.
+ */
+router.get('/subjects/page', async (req, res) => {
+    try {
+        const requestedPage = Number(req.query.page) || 1;
+        const { search, courseYear, semester } = parseSubjectFilters(req.query);
+
+        const { items, totalItems, totalPages, currentPage } = await db.getSubjects({
+            page: requestedPage,
+            search,
+            courseYear,
+            semester
+        });
+
+        // Stop loading if there are no results or the client asked beyond the last page
+        if (totalItems === 0 || requestedPage > totalPages) {
+            return res.json({ html: '', hasMore: false });
+        }
+
+        const html = await renderViewHtml(res, 'subject-cards-fragment', { subjects: items });
+        return res.json({ html, hasMore: currentPage < totalPages });
+    } catch (error) {
+        return sendJsonServerError(res, error, 'No se pudieron cargar más asignaturas.');
     }
 });
 
