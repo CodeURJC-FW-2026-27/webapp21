@@ -246,14 +246,6 @@ router.get('/', async (req, res, next) => {
             courseYear: cleanCourse
         });
 
-        const buildPageURL = (targetPage) => {
-            const params = new URLSearchParams();
-            params.set('page', targetPage);
-            if (cleanCourse) params.set('course', cleanCourse);
-            if (cleanSearch) params.set('search', cleanSearch);
-            return `/?${params.toString()}`;
-        };
-
         const buildFilterURL = (targetCourse) => {
             const params = new URLSearchParams();
             if (targetCourse) params.set('course', targetCourse);
@@ -262,17 +254,7 @@ router.get('/', async (req, res, next) => {
             return qs ? `/?${qs}` : '/';
         };
 
-        const pages = [];
-        for (let i = 1; i <= totalPages; i++) {
-            pages.push({
-                number: i,
-                active: i === currentPage,
-                url: buildPageURL(i)
-            });
-        }
-
-        const hasPrev = currentPage > 1;
-        const hasNext = currentPage < totalPages;
+        const hasMore = currentPage < totalPages;
 
         let emptyMessage = 'No se han encontrado asignaturas';
         if (cleanSearch) {
@@ -301,13 +283,7 @@ router.get('/', async (req, res, next) => {
             totalItems,
             totalPages,
             currentPage,
-            pages,
-            hasPagination: totalPages > 1,
-            prevUrl: hasPrev ? buildPageURL(currentPage - 1) : null,
-            nextUrl: hasNext ? buildPageURL(currentPage + 1) : null,
-            hasNext,
-            hasPrev,
-            hasMore: hasNext
+            hasMore
         });
     } catch (error) {
         next(error);
