@@ -1,6 +1,7 @@
 <!-- Shared Bootstrap modals included on every page via footer.html:
     - #errorModal: displays server, validation, or network errors without reloading the page
-    - #confirmModal: asks the user to confirm destructive actions (e.g. deleting a subject) -->
+    - #confirmModal: asks the user to confirm destructive actions (e.g. deleting a subject)
+    - #aboutModal: "Sobre nosotros" text, opened from the navbar -->
 
 <!-- Error modal: shown by showErrorModal() in public/js/ui.js -->
 <div class="modal fade" id="errorModal" tabindex="-1" aria-labelledby="errorModalLabel" aria-hidden="true">
@@ -46,6 +47,47 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" id="confirmModalCancel" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-danger" id="confirmModalAccept">Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- About modal: opened from the "Sobre nosotros" link of the navbar on every page.
+    It is a modal and not a section at the end of the home page because the infinite scroll
+    loaded more subjects above that section and pushed it out of the screen. -->
+<div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bolder" id="aboutModalLabel">Sobre nosotros</h5>
+                    <p class="text-muted small mb-0">Por qué nació Ensaya</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="lead fs-6 mb-3">
+                    Somos Antonio, Irene y David, tres estudiantes de Ingeniería del Software y Matemáticas en
+                    la URJC.
+                </p>
+                <p class="mb-3">
+                    La idea de montar esta página viene de nuestra propia experiencia en los primeros cursos:
+                    cuando estábamos perdidos con las asignaturas, tuvimos la suerte de que gente de cursos
+                    superiores nos echó un cable pasándonos preguntas tipo test, exámenes de convocatorias
+                    pasadas y consejos de cómo debíamos enfrentarnos a cada asignatura.
+                </p>
+                <p class="mb-3">
+                    Ahora que estamos acabando la carrera, creemos que lo justo es hacer lo mismo. Queremos que
+                    los compañeros que venís por detrás tengáis un sitio cómodo donde ensayar con preguntas
+                    reales de las asignaturas sin tener que andar buscando PDFs con publicidad o recopilatorios
+                    por mil sitios.
+                </p>
+                <p class="mb-0 fw-bold">
+                    Un mismo <span class="text-urjc">sitio</span>. Toda la <span class="text-urjc">carrera</span>.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>
