@@ -51,10 +51,7 @@ export async function loadSampleData() {
         const subjectId = await db.addSubject(subjectData);
 
         for (const test of tests) { // Insert every secondary test linked to the parent subjectId
-            await db.addTest({
-                ...test,
-                subjectId
-            });
+            await db.addTest(subjectId, test);
         }
     }
 

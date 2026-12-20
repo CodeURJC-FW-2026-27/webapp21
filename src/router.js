@@ -3,7 +3,7 @@ import * as db from './database.js';
 import { parseObjectId } from './database.js';
 import { renderError } from './renderHelpers.js';
 import { uploadSingleImage, deleteImage } from './imageStorage.js';
-import { validateSubject, validateTest } from './validation.js';
+import { COURSE_YEARS, SEMESTERS, validateSubject, validateTest } from './validation.js';
 
 const router = express.Router();
 
@@ -35,64 +35,19 @@ function sendJsonServerError(res, error, message = INTERNAL_SERVER_ERROR_MESSAGE
 }
 
 /**
- * Sends a standardized 404 JSON response when a subject is not found.
+ * Renders the 404 error page shown when the requested subject does not exist.
  *
  * @param {import('express').Response} res - Express response object.
  */
-function sendSubjectNotFoundJson(res) {
-    return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
-}
-
-/**
- * Sends a standardized 404 JSON response when a test is not found or does not belong to the subject.
- *
- * @param {import('express').Response} res - Express response object.
- */
-function sendTestNotFoundJson(res) {
-    return sendJsonError(res, 404, TEST_NOT_FOUND_MESSAGE);
-}
-
-/**
- * Helper to render a standardized 404 error page when a subject or test is not found.
- *
- * @param {import('express').Response} res - Express response object.
- * @param {string} pageTitle - Browser tab title.
- * @param {string} title - Main error heading.
- * @param {string} message - User-facing error message.
- * @param {string} [buttonUrl='/'] - Destination URL for the back button.
- * @param {string} [buttonText='Volver al inicio'] - Label for the back button.
- */
-function renderNotFound(res, pageTitle, title, message, buttonUrl = '/', buttonText = 'Volver al inicio') {
+function renderSubjectNotFound(res) {
     return renderError(res, {
-        pageTitle,
-        title,
-        messages: [message],
-        buttonUrl,
-        buttonText
+        pageTitle: 'Asignatura no encontrada',
+        title: 'No se encontró la asignatura',
+        messages: [SUBJECT_NOT_FOUND_MESSAGE],
+        buttonUrl: '/',
+        buttonText: 'Volver al inicio'
     }, 404);
 }
-
-
-
-/**
- * We use this helper to render a subject not found error page with a default back button to the home page.
- * So we dont duplicate a lot of code.
- * @param {*} res 
- * @param {*} buttonUrl 
- * @param {*} buttonText 
- * @returns 
- */
-function renderSubjectNotFound(res, buttonUrl = '/', buttonText = 'Volver al inicio') {
-    return renderNotFound(
-        res,
-        'Asignatura no encontrada',
-        'No se encontró la asignatura',
-        SUBJECT_NOT_FOUND_MESSAGE,
-        buttonUrl,
-        buttonText
-    );
-}
-
 
 /**
  * Loads the requested subject from MongoDB and attaches it to the request object.
@@ -147,20 +102,21 @@ function createRequireSubject({ json = false } = {}) {
             const subject = await loadSubject(req);
 
             if (!subject) {
+                // AJAX routes answer with a JSON error for the modal, normal pages show the 404 page
                 if (json) {
-                    return sendSubjectNotFoundJson(res);
+                    return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
+                } else {
+                    return renderSubjectNotFound(res);
                 }
-                await deleteImage(req.file?.filename);
-                return renderSubjectNotFound(res);
             }
 
             return next();
         } catch (error) {
             if (json) {
                 return sendJsonServerError(res, error);
+            } else {
+                return next(error);
             }
-            await deleteImage(req.file?.filename);
-            return next(error);
         }
     };
 }
@@ -197,14 +153,14 @@ function renderViewHtml(res, view, data) {
  */
 async function requireTestJson(req, res, next) {
     try {
-        const subject = req.subject || await loadSubject(req);
+        const subject = await loadSubject(req);
         if (!subject) {
-            return sendSubjectNotFoundJson(res);
+            return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
         }
 
         const test = await loadTest(req, subject);
         if (!test) {
-            return sendTestNotFoundJson(res);
+            return sendJsonError(res, 404, TEST_NOT_FOUND_MESSAGE);
         }
 
         return next();
@@ -218,12 +174,43 @@ function parseSubjectFilters(query) {
     const search = typeof query.search === 'string' ? query.search.trim() : '';
     const rawCourse = query.courseYear || query.course || '';
     const requestedCourse = typeof rawCourse === 'string' ? rawCourse.trim() : '';
-    const courseYear = ['1', '2', '3', '4'].includes(requestedCourse) ? requestedCourse : '';
+    const courseYear = COURSE_YEARS.includes(requestedCourse) ? requestedCourse : '';
     const requestedSemester = typeof query.semester === 'string' ? query.semester.trim() : '';
-    const semester = ['1', '2'].includes(requestedSemester) ? requestedSemester : '';
+    const semester = SEMESTERS.includes(requestedSemester) ? requestedSemester : '';
 
     return { search, courseYear, semester };
 }
+
+/**
+ * Builds the course filter links used by the home page buttons and the navbar dropdown.
+ * Every link keeps the current search text and the selected course is marked as active.
+ *
+ * @param {string} [search=''] - Current search text.
+ * @param {string} [activeCourse=''] - Selected course year ('' means all courses).
+ * @returns {Array<{ courseYear: string, label: string, url: string, isActive: boolean }>}
+ */
+function buildCourseLinks(search = '', activeCourse = '') {
+    return ['', ...COURSE_YEARS].map((courseYear) => {
+        const params = new URLSearchParams();
+        if (courseYear) params.set('course', courseYear);
+        if (search) params.set('search', search);
+        const queryString = params.toString();
+
+        return {
+            courseYear,
+            label: courseYear ? `${courseYear}º` : 'Todos los cursos',
+            url: queryString ? `/?${queryString}` : '/',
+            isActive: courseYear === activeCourse
+        };
+    });
+}
+
+// The navbar of every page shows the course links; the home page replaces them to keep the search text
+const defaultCourseLinks = buildCourseLinks();
+router.use((req, res, next) => {
+    res.locals.courseLinks = defaultCourseLinks;
+    next();
+});
 
 // Main route (Home)
 /**
@@ -241,14 +228,6 @@ router.get('/', async (req, res, next) => {
             courseYear: cleanCourse
         });
 
-        const buildFilterURL = (targetCourse) => {
-            const params = new URLSearchParams();
-            if (targetCourse) params.set('course', targetCourse);
-            if (cleanSearch) params.set('search', cleanSearch);
-            const qs = params.toString();
-            return qs ? `/?${qs}` : '/';
-        };
-
         const hasMore = currentPage < totalPages;
 
         let emptyMessage = 'No se han encontrado asignaturas';
@@ -263,16 +242,7 @@ router.get('/', async (req, res, next) => {
             hasSubjects: items.length > 0,
             search: cleanSearch,
             course: cleanCourse,
-            isCourse1: cleanCourse === '1',
-            isCourse2: cleanCourse === '2',
-            isCourse3: cleanCourse === '3',
-            isCourse4: cleanCourse === '4',
-            isAllCourses: !cleanCourse,
-            urlCourseAll: buildFilterURL(''),
-            urlCourse1: buildFilterURL('1'),
-            urlCourse2: buildFilterURL('2'),
-            urlCourse3: buildFilterURL('3'),
-            urlCourse4: buildFilterURL('4'),
+            courseLinks: buildCourseLinks(cleanSearch, cleanCourse),
             hasFilters: Boolean(cleanSearch || cleanCourse),
             emptyMessage,
             totalItems,
@@ -291,50 +261,44 @@ router.get('/index.html', (req, res) => {
     res.redirect('/');
 });
 
+// Options of the form selects; DIFFICULTY_OPTIONS also gives the label and badge of each test
+const COURSE_OPTIONS = COURSE_YEARS.map((value) => ({ value, label: `${value}º Curso` }));
+const SEMESTER_OPTIONS = [
+    { value: '1', label: 'Primer cuatrimestre' },
+    { value: '2', label: 'Segundo cuatrimestre' }
+];
+const DIFFICULTY_OPTIONS = [
+    { value: 'easy', label: 'Fácil', badgeClass: 'bg-success' },
+    { value: 'medium', label: 'Intermedio', badgeClass: 'bg-warning text-dark' },
+    { value: 'hard', label: 'Difícil', badgeClass: 'bg-danger' }
+];
+
 /**
- * Converts legacy course and semester labels to the numeric values used by the form.
- * @param {string|number|undefined} value - Existing value stored in MongoDB.
- * @param {number} maxValue - Largest allowed numeric option.
- * @param {Object<string, string>} aliases - Legacy text values mapped to their numeric options.
- * @returns {string} The matching numeric option, or an empty string when there is no match.
+ * Marks which option is selected so Mustache can render a <select> with a loop.
+ *
+ * @param {Array<{ value: string, label: string }>} options - Options of the select.
+ * @param {string|number|undefined} selectedValue - Value currently stored in MongoDB.
+ * @returns {Array<Object>} The same options with an isSelected flag.
  */
-function normaliseFormOption(value, maxValue, aliases) {
-    const normalisedValue = String(value ?? '').trim().toLocaleLowerCase('es');
-    const numericMatch = normalisedValue.match(/^([1-4])(?:st|nd|rd|th|\u00ba|\u00b0)?(?:\s+(?:year|curso|semester|cuatrimestre))?$/i);
-    if (numericMatch && Number(numericMatch[1]) <= maxValue) {
-        return numericMatch[1];
-    }
-    return aliases[normalisedValue] || '';
+function buildOptions(options, selectedValue) {
+    return options.map((option) => ({ ...option, isSelected: option.value === String(selectedValue) }));
 }
 
 /**
- * Renders the shared subject form with its current mode, action and selected options.
+ * Renders the shared subject form for creating or editing a subject.
+ *
  * @param {import('express').Response} res - Express response object.
- * @param {Object} subject - Subject values to display in the form.
- * @param {boolean} isEdit - Whether the form is editing an existing subject.
- * @returns {*} The Express render response.
+ * @param {Object} [subject={}] - Subject values to display in the form.
+ * @param {boolean} [isEdit=false] - Whether the form is editing an existing subject.
  */
 function renderSubjectForm(res, subject = {}, isEdit = false) {
-    const courseYear = normaliseFormOption(subject.courseYear, 4, {
-        primero: '1', segundo: '2', tercero: '3', cuarto: '4'
-    });
-    const semester = normaliseFormOption(subject.semester, 2, {
-        primero: '1', segundo: '2', 'primer cuatrimestre': '1', 'segundo cuatrimestre': '2'
-    });
-    const subjectForForm = { ...subject, courseYear, semester };
-    const subjectId = subject._id?.toString();
-
     return res.render('subject-form', {
         pageTitle: isEdit ? 'Editar asignatura' : 'Nueva asignatura',
-        formAction: isEdit ? `/subjects/${subjectId}/edit` : '/subjects/new',
+        formAction: isEdit ? `/subjects/${subject._id}/edit` : '/subjects/new',
         isEdit,
-        subject: subjectForForm,
-        isCourse1: courseYear === '1',
-        isCourse2: courseYear === '2',
-        isCourse3: courseYear === '3',
-        isCourse4: courseYear === '4',
-        isSemester1: semester === '1',
-        isSemester2: semester === '2'
+        subject,
+        courseOptions: buildOptions(COURSE_OPTIONS, subject.courseYear),
+        semesterOptions: buildOptions(SEMESTER_OPTIONS, subject.semester)
     });
 }
 
@@ -353,11 +317,8 @@ router.get('/subjects/available-name', async (req, res) => {
         const { name = '', excludeId = '' } = req.query; //we get the name and excludeId from the query parameters
         const existingSubject = await db.getSubjectByName(String(name), excludeId || null); //consult the db to see if the name is already used, excluding the subject we are editing if any
         return res.json({ available: !existingSubject });//return true if the name is available, false if it's already used
-    } catch (error) { //error control 
-        console.error(error); 
-        return res.status(500).json({
-            errors: ['No se pudo comprobar el nombre de la asignatura.']
-        });
+    } catch (error) {
+        return sendJsonServerError(res, error, 'No se pudo comprobar el nombre de la asignatura.');
     }
 });
 
@@ -411,7 +372,7 @@ async function saveSubject(req, res) {
         const currentSubject = isEdit ? await db.getSubject(subjectId) : null;
         if (isEdit && !currentSubject) {
             await deleteImage(uploadedFilename);
-            return sendSubjectNotFoundJson(res);
+            return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
         }
 
         const { isValid, errors } = await validateSubject(req.body, req.file, {//we use the function validateSubject to check
@@ -473,54 +434,25 @@ router.post(
 
 
 /**
- * Normalises supported English and Spanish difficulty values.
- * @param {string} difficulty - The stored difficulty value.
- * @returns {'easy'|'medium'|'hard'|null} The canonical value, or null if unsupported.
- */
-function normaliseDifficulty(difficulty) {
-    const rawDifficulty = String(difficulty || '').trim().toLowerCase();
-
-    if (['easy', 'fácil', 'facil'].includes(rawDifficulty)) return 'easy';
-    if (['medium', 'intermedio', 'medio'].includes(rawDifficulty)) return 'medium';
-    if (['hard', 'difícil', 'dificil'].includes(rawDifficulty)) return 'hard';
-
-    return null;
-}
-
-/**
- * Formats a test entity with user-facing labels and badge styles.
+ * Adds the labels, badge style and form options that the test-item partial needs.
+ *
  * @param {Object} test - The test document from MongoDB.
  * @param {string} subjectId - The parent subject's ID string.
  * @returns {Object} The formatted test object for rendering.
  */
 function formatTest(test, subjectId) {
-    const difficulty = normaliseDifficulty(test.difficulty);
-    let difficultyLabel = test.difficulty || '';
-    let difficultyBadgeClass = 'bg-secondary';
-
-    if (difficulty === 'easy') {
-        difficultyLabel = 'Fácil';
-        difficultyBadgeClass = 'bg-success';
-    } else if (difficulty === 'medium') {
-        difficultyLabel = 'Intermedio';
-        difficultyBadgeClass = 'bg-warning text-dark';
-    } else if (difficulty === 'hard') {
-        difficultyLabel = 'Difícil';
-        difficultyBadgeClass = 'bg-danger';
-    }
-
     const testId = test._id.toString();
+    const difficulty = DIFFICULTY_OPTIONS.find((option) => option.value === test.difficulty)
+        ?? { label: test.difficulty, badgeClass: 'bg-secondary' };
 
     return {
         ...test,
         _id: testId,
         subjectId,
-        difficultyLabel,
-        difficultyBadgeClass,
-        durationText: test.duration != null ? `${test.duration} min` : '',
-        isEasy: difficulty === 'easy',
-        isMedium: difficulty === 'medium',
-        isHard: difficulty === 'hard',
+        difficultyLabel: difficulty.label,
+        difficultyBadgeClass: difficulty.badgeClass,
+        durationText: `${test.duration} min`,
+        difficultyOptions: buildOptions(DIFFICULTY_OPTIONS, test.difficulty),
         fieldPrefix: `edit-${testId}-`
     };
 }
@@ -539,7 +471,7 @@ router.get('/subjects/:id', requireSubject, async (req, res, next) => {
             subject: req.subject,
             tests,
             hasTests: tests.length > 0,
-            isMedium: true,
+            difficultyOptions: buildOptions(DIFFICULTY_OPTIONS, 'medium'),
             fieldPrefix: 'create-'
         });
     } catch (error) {
@@ -602,7 +534,7 @@ async function saveTest(req, res) {
         if (isEdit) {
             savedTest = await db.updateTest(req.testId, testData);
             if (!savedTest) {
-                return sendTestNotFoundJson(res);
+                return sendJsonError(res, 404, TEST_NOT_FOUND_MESSAGE);
             }
         } else {
             const insertedId = await db.addTest(req.subjectId, testData);
@@ -641,7 +573,7 @@ router.post('/subjects/:id/tests/:testId/delete', requireTestJson, async (req, r
     try {
         const deleted = await db.deleteTest(req.testId);
         if (!deleted) {
-            return sendTestNotFoundJson(res);
+            return sendJsonError(res, 404, TEST_NOT_FOUND_MESSAGE);
         }
 
         return res.status(200).json({ deleted: true });
@@ -655,7 +587,7 @@ router.post('/subjects/:id/delete', requireSubjectJson, async (req, res) => {
     try {
         const deletedSubject = await db.deleteSubject(req.subjectId);
         if (!deletedSubject) {
-            return sendSubjectNotFoundJson(res);
+            return sendJsonError(res, 404, SUBJECT_NOT_FOUND_MESSAGE);
         }
 
         await db.deleteTestsBySubjectId(req.subjectId);

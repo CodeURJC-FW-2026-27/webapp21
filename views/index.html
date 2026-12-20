@@ -19,21 +19,11 @@
             <!-- Category buttons: Todos · 1º · 2º · 3º · 4º and button to create new subject -->
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
                 <div class="btn-group flex-wrap" role="group" aria-label="Filtrar por curso">
-                    <a href="{{urlCourseAll}}"
-                        class="btn {{#isAllCourses}}btn-urjc active{{/isAllCourses}}{{^isAllCourses}}btn-outline-dark{{/isAllCourses}}"
-                        {{#isAllCourses}}aria-current="page" {{/isAllCourses}}>Todos los cursos</a>
-                    <a href="{{urlCourse1}}"
-                        class="btn {{#isCourse1}}btn-urjc active{{/isCourse1}}{{^isCourse1}}btn-outline-dark{{/isCourse1}}"
-                        {{#isCourse1}}aria-current="page" {{/isCourse1}}>1º</a>
-                    <a href="{{urlCourse2}}"
-                        class="btn {{#isCourse2}}btn-urjc active{{/isCourse2}}{{^isCourse2}}btn-outline-dark{{/isCourse2}}"
-                        {{#isCourse2}}aria-current="page" {{/isCourse2}}>2º</a>
-                    <a href="{{urlCourse3}}"
-                        class="btn {{#isCourse3}}btn-urjc active{{/isCourse3}}{{^isCourse3}}btn-outline-dark{{/isCourse3}}"
-                        {{#isCourse3}}aria-current="page" {{/isCourse3}}>3º</a>
-                    <a href="{{urlCourse4}}"
-                        class="btn {{#isCourse4}}btn-urjc active{{/isCourse4}}{{^isCourse4}}btn-outline-dark{{/isCourse4}}"
-                        {{#isCourse4}}aria-current="page" {{/isCourse4}}>4º</a>
+                    {{#courseLinks}} <!-- this is defined in router.js  in buildCourseLinks -->
+                    <a href="{{url}}"
+                        class="btn {{#isActive}}btn-urjc active{{/isActive}}{{^isActive}}btn-outline-dark{{/isActive}}"
+                        {{#isActive}}aria-current="page" {{/isActive}}>{{label}}</a>
+                    {{/courseLinks}}
                 </div>
                 <div>
                     <a href="/subject-form" class="btn btn-urjc"><i class="bi-plus-circle me-1"></i>Crear nueva

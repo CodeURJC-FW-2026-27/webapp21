@@ -57,6 +57,7 @@ export function parseObjectId(id) {
 
 /**
  * Get a list of subjects with optional filtering and pagination.
+ * The filter values must already be cleaned and validated by the router (parseSubjectFilters).
  *
  * @param {Object} [options={}] - Query options.
  * @param {number} [options.page=1] - Page number to retrieve.
@@ -67,28 +68,14 @@ export function parseObjectId(id) {
  */
 export async function getSubjects({ page = 1, search = "", courseYear = "", semester = "" } = {}) {
     const filter = {};
-
-    const cleanSearch = typeof search === "string" ? search.trim() : "";
-    if (cleanSearch !== "") {
-        filter.name = { $regex: escapeRegex(cleanSearch), $options: "i" };
+    if (search) {
+        filter.name = { $regex: escapeRegex(search), $options: "i" };
     }
-    if (courseYear !== undefined && courseYear !== null && String(courseYear).trim() !== "") {
-        const cleanCourse = String(courseYear).trim();
-        const courseNum = Number(cleanCourse);
-        if (!isNaN(courseNum)) {
-            filter.courseYear = { $in: [cleanCourse, courseNum] };
-        } else {
-            filter.courseYear = cleanCourse;
-        }
+    if (courseYear) {
+        filter.courseYear = courseYear;
     }
-    if (semester !== undefined && semester !== null && String(semester).trim() !== "") {
-        const cleanSemester = String(semester).trim();
-        const semNum = Number(cleanSemester);
-        if (!isNaN(semNum)) {
-            filter.semester = { $in: [cleanSemester, semNum] };
-        } else {
-            filter.semester = cleanSemester;
-        }
+    if (semester) {
+        filter.semester = semester;
     }
 
     const totalItems = await subjects.countDocuments(filter);
@@ -246,74 +233,51 @@ export async function getTestByTitle(title, subjectId, excludeId = null) {
 }
 
 /**
- * Adds a new test to the database linked to its parent subject.
- * Supports being called either as addTest(subjectId, testData) or addTest({ ...testData, subjectId }).
- * Automatically cleans text strings and parses duration to an integer.
+ * Cleans the editable fields of a test, so creating and updating store them in the same way.
  *
- * @param {string|ObjectId|Object} firstArg - Either the parent subject ID or the test object itself.
- * @param {Object} [secondArg] - The test data object if firstArg is the subject ID.
+ * @param {Object} testData - Submitted test data (title, description, difficulty, duration).
+ * @returns {Object} Trimmed texts, lowercase difficulty and the duration as an integer.
+ */
+function buildTestFields({ title, description, difficulty, duration }) {
+    return {
+        title: String(title ?? "").trim(),
+        description: String(description ?? "").trim(),
+        difficulty: String(difficulty ?? "").trim().toLowerCase(),
+        duration: parseInt(duration, 10)
+    };
+}
+
+/**
+ * Adds a new test to the database linked to its parent subject.
+ *
+ * @param {string|ObjectId} subjectId - The parent subject ID.
+ * @param {Object} testData - The test fields (title, description, difficulty, duration).
  * @returns {Promise<ObjectId>} The generated ObjectId of the inserted test.
  */
-export async function addTest(firstArg, secondArg) {
-    let testData;
-    let parentId;
-
-    if (secondArg && typeof secondArg === "object") {
-        parentId = parseObjectId(firstArg);
-        testData = secondArg;
-    } else if (firstArg && typeof firstArg === "object") {
-        parentId = parseObjectId(firstArg.subjectId);
-        testData = firstArg;
+export async function addTest(subjectId, testData) {
+    const parentId = parseObjectId(subjectId);
+    if (!parentId) {
+        throw new Error("Invalid parent subjectId");
     }
-
-    if (!testData || !parentId) {
-        throw new Error("Invalid test or parent subjectId");
-    }
-
-    const testDocument = {
-        title: typeof testData.title === "string" ? testData.title.trim() : "",
-        description: typeof testData.description === "string" ? testData.description.trim() : "",
-        difficulty: typeof testData.difficulty === "string" ? testData.difficulty.trim().toLowerCase() : "",
-        duration: parseInt(testData.duration, 10),
-        subjectId: parentId
-    };
-
-    const result = await tests.insertOne(testDocument);
+    const result = await tests.insertOne({ ...buildTestFields(testData), subjectId: parentId });
     return result.insertedId;
 }
 
 /**
- * Updates an existing test with new values for its fields.
- * Only updates the allowed fields (title, description, difficulty, duration).
+ * Updates the editable fields of an existing test.
  *
  * @param {string|ObjectId} id - The ID of the test to update.
- * @param {Object} updatedFields - The fields to update (title, description, difficulty, duration).
+ * @param {Object} testData - The new test fields (title, description, difficulty, duration).
  * @returns {Promise<Object|null>} The updated test document, or null if not found.
  */
-export async function updateTest(id, updatedFields) {
+export async function updateTest(id, testData) {
     const parsedId = parseObjectId(id);
-    if (!parsedId || !updatedFields || typeof updatedFields !== "object") {
+    if (!parsedId) {
         return null;
     }
-
-    const fieldsToUpdate = {};
-
-    if (updatedFields.title !== undefined) {
-        fieldsToUpdate.title = typeof updatedFields.title === "string" ? updatedFields.title.trim() : updatedFields.title;
-    }
-    if (updatedFields.description !== undefined) {
-        fieldsToUpdate.description = typeof updatedFields.description === "string" ? updatedFields.description.trim() : updatedFields.description;
-    }
-    if (updatedFields.difficulty !== undefined) {
-        fieldsToUpdate.difficulty = typeof updatedFields.difficulty === "string" ? updatedFields.difficulty.trim().toLowerCase() : updatedFields.difficulty;
-    }
-    if (updatedFields.duration !== undefined) {
-        fieldsToUpdate.duration = parseInt(updatedFields.duration, 10);
-    }
-
     return await tests.findOneAndUpdate(
         { _id: parsedId },
-        { $set: fieldsToUpdate },
+        { $set: buildTestFields(testData) },
         { returnDocument: "after" }
     );
 }
@@ -336,16 +300,13 @@ export async function deleteTest(id) {
  * Delete all tests linked to a specific subject.
  *
  * @param {ObjectId|string} subjectId - The ObjectId of the parent subject.
- * @returns {Promise<Array>} An array of the deleted tests.
+ * @returns {Promise<void>}
  */
 export async function deleteTestsBySubjectId(subjectId) {
     const parsedId = parseObjectId(subjectId);
-    if (!parsedId) {
-        return [];
+    if (parsedId) {
+        await tests.deleteMany({ subjectId: parsedId });
     }
-    const subjectTests = await tests.find({ subjectId: parsedId }).toArray();
-    await tests.deleteMany({ subjectId: parsedId });
-    return subjectTests;
 }
 
 /**
@@ -365,13 +326,4 @@ export async function isDatabaseEmpty() {
 export async function deleteAllSubjects() {
     await subjects.deleteMany({});
     await tests.deleteMany({});
-}
-
-/**
- * Close the database connection.
- *
- * @returns {Promise<void>}
- */
-export async function closeDatabase() {
-    await client.close();
 }

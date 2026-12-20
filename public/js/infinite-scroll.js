@@ -42,7 +42,8 @@ if (subjectsGrid && scrollSpinner && scrollSentinel) {
             }
 
             if (data.html) {
-                subjectsGrid.insertAdjacentHTML('beforeend', data.html);
+                // innerHTML += adds the new cards at the end of the grid, like in the "Cargar más" example of the notes
+                subjectsGrid.innerHTML += data.html;
             }
 
             currentPage += 1;
@@ -50,6 +51,11 @@ if (subjectsGrid && scrollSpinner && scrollSentinel) {
 
             if (!hasMore) {
                 observer.disconnect();
+            } else {
+                // the observer only notifies changes: if the end of the grid is still on screen it would not
+                // notify again, so we watch it again and it notifies once with its current state
+                observer.unobserve(scrollSentinel);
+                observer.observe(scrollSentinel);
             }
         } catch {
             showErrorModal('No se pudo conectar con el servidor al cargar más asignaturas.');

@@ -65,10 +65,9 @@
                         <label for="courseYear" class="form-label fw-bold">Curso académico</label>
                         <select class="form-select" id="courseYear" name="courseYear" required>
                             <option value="" disabled {{^subject.courseYear}}selected{{/subject.courseYear}}>Selecciona el curso</option>
-                            <option value="1" {{#isCourse1}}selected{{/isCourse1}}>1º Curso</option>
-                            <option value="2" {{#isCourse2}}selected{{/isCourse2}}>2º Curso</option>
-                            <option value="3" {{#isCourse3}}selected{{/isCourse3}}>3º Curso</option>
-                            <option value="4" {{#isCourse4}}selected{{/isCourse4}}>4º Curso</option>
+                            {{#courseOptions}}
+                            <option value="{{value}}" {{#isSelected}}selected{{/isSelected}}>{{label}}</option>
+                            {{/courseOptions}}
                         </select>
                         <div class="invalid-feedback"></div>
                     </div>
@@ -78,8 +77,9 @@
                         <label for="semester" class="form-label fw-bold">Cuatrimestre</label>
                         <select class="form-select" id="semester" name="semester" required>
                             <option value="" disabled {{^subject.semester}}selected{{/subject.semester}}>Selecciona el cuatrimestre</option>
-                            <option value="1" {{#isSemester1}}selected{{/isSemester1}}>Primer cuatrimestre</option>
-                            <option value="2" {{#isSemester2}}selected{{/isSemester2}}>Segundo cuatrimestre</option>
+                            {{#semesterOptions}}
+                            <option value="{{value}}" {{#isSelected}}selected{{/isSelected}}>{{label}}</option>
+                            {{/semesterOptions}}
                         </select>
                         <div class="invalid-feedback"></div>
                     </div>

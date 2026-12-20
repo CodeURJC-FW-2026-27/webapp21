@@ -55,9 +55,9 @@
 <div class="col-md-6">
     <label for="{{fieldPrefix}}difficulty" class="form-label fw-bold">Dificultad</label>
     <select class="form-select" id="{{fieldPrefix}}difficulty" name="difficulty" required>
-        <option value="easy" {{#isEasy}}selected{{/isEasy}}>Fácil</option>
-        <option value="medium" {{#isMedium}}selected{{/isMedium}}>Intermedio</option>
-        <option value="hard" {{#isHard}}selected{{/isHard}}>Difícil</option>
+        {{#difficultyOptions}}
+        <option value="{{value}}" {{#isSelected}}selected{{/isSelected}}>{{label}}</option>
+        {{/difficultyOptions}}
     </select>
     <div class="invalid-feedback"></div>
 </div>

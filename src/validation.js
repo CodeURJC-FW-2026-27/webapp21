@@ -1,5 +1,11 @@
 import { getSubjectByName, getTestByTitle, parseObjectId } from './database.js';
 
+// Allowed values of the form selects.
+// The router also uses COURSE_YEARS for the subject form options, and both to check the home filters.
+export const COURSE_YEARS = ['1', '2', '3', '4'];
+export const SEMESTERS = ['1', '2'];
+export const DIFFICULTIES = ['easy', 'medium', 'hard'];
+
 /**
  * Validates the form fields for a subject on both create and edit.
  * Ensures the name starts with an uppercase letter and is unique in MongoDB,
@@ -44,14 +50,12 @@ export async function validateSubject(data = {}, file = null, { isEdit = false, 
     }
 
     // 4. Course year must be 1, 2, 3 or 4
-    const validCourseYears = ['1', '2', '3', '4'];
-    if (!validCourseYears.includes(courseYear)) {
+    if (!COURSE_YEARS.includes(courseYear)) {
         errors.push('El curso académico debe ser 1, 2, 3 o 4.');
     }
 
     // 5. Semester must be 1 or 2
-    const validSemesters = ['1', '2'];
-    if (!validSemesters.includes(semester)) {
+    if (!SEMESTERS.includes(semester)) {
         errors.push('El cuatrimestre debe ser 1 o 2.');
     }
 
@@ -108,8 +112,7 @@ export async function validateTest(data = {}, subjectId, { isEdit = false, testI
     }
 
     // 4. Difficulty must be easy, medium or hard
-    const validDifficulties = ['easy', 'medium', 'hard'];
-    if (!validDifficulties.includes(difficulty)) {
+    if (!DIFFICULTIES.includes(difficulty)) {
         errors.push('La dificultad debe ser Fácil, Intermedio o Difícil.');
     }
 
