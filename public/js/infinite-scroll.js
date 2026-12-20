@@ -42,7 +42,6 @@ if (subjectsGrid && scrollSpinner && scrollSentinel) {
             }
 
             if (data.html) {
-                // innerHTML += adds the new cards at the end of the grid, like in the "Cargar más" example of the notes
                 subjectsGrid.innerHTML += data.html;
             }
 
