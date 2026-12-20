@@ -8,6 +8,11 @@
   * [File Description](#file-description)
   * [Demo Video](#demo-video)
   * [Team Participation](#team-participation-1)
+* [Practice 3: Improving User Experience with JavaScript](#practice-3-improving-user-experience-with-javascript)
+  * [Execution Instructions](#execution-instructions-1)
+  * [File Description](#file-description-1)
+  * [Demo Video](#demo-video-1)
+  * [Team Participation](#team-participation-2)
 
 ---
 
