@@ -110,9 +110,7 @@ nameInput.addEventListener('input', debounce(checkName, 300));
 for (const field of fields) {
     for (const eventName of ['input', 'change']) {
         field.input.addEventListener(eventName, () => {
-            if (form.classList.contains('was-validated')) {
-                checkField(field);
-            }
+            checkField(field);
         });
     }
 }
