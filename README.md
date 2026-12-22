@@ -424,7 +424,7 @@ Form page to create a new subject. It includes specific input fields for all its
 | `src/app.js` | Application entry point. Configures Express, static files (`public/` and `/uploads`), Mustache template engine, `bodyParser.urlencoded`, main router, 404 handler, and global error middleware. Loads initial sample data on startup. |
 | `src/database.js` | MongoDB connection and data access layer (`subjects` and `tests` collections). Implements `PAGE_SIZE = 6` pagination (`skip`/`limit`), search/course filtering (`escapeRegex`), safe `ObjectId` parsing (`parseObjectId`), case-insensitive duplicate lookups, and CRUD operations for both entities. |
 | `src/router.js` | Defines SSR page routes and AJAX JSON endpoints: `GET /subjects/page` (paginated HTML fragment + `hasMore` for infinite scroll), `GET /subjects/available-name`, `GET /subjects/:id/tests/available-title`, JSON responses for creating/editing/deleting subjects and tests, server-side image removal on subject edit, and shared JSON error/middleware helpers (`requireSubjectJson`, `requireTestJson`, `renderViewHtml`). Removed the legacy `GET /subjects/:id/tests/:testId/edit` page route. |
-| `src/validation.js` | Server-side form validation (`validateSubject` and `validateTest`) kept active alongside client-side validation to guarantee data integrity and demonstrate server error modals. |
+| `src/validation.js` | Exports shared select constants (`COURSE_YEARS`, `SEMESTERS`, `DIFFICULTIES`) and server-side form validation (`validateSubject` and `validateTest`), kept active alongside client-side validation to guarantee data integrity and demonstrate server error modals. |
 | `src/imageStorage.js` | Multer configuration (`UPLOADS_FOLDER`), MIME type filtering (JPEG, PNG, GIF, WEBP), 5 MB size limit, unique UUID filename generation, JSON upload error handling (`uploadSingleImage`), and safe file deletion (`deleteImage`). |
 | `src/load_data.js` | Startup seed loader (`loadSampleData`). Checks if MongoDB is empty and populates the 20 sample subjects, 36 linked tests, and 20 cover images from `data/` into `uploads/`. |
 | `src/renderHelpers.js` | View helper (`renderError`) used by 404 routes and non-AJAX server error handlers to render `views/message.html`. |
@@ -446,17 +446,17 @@ Form page to create a new subject. It includes specific input fields for all its
 
 | File | Responsibility |
 | :--- | :--- |
-| `views/index.html` | Main catalog page using `{{> subject-card}}` inside `#subjectsGrid` with `data-*` pagination/filter attributes, `#scrollSpinner`, `#scrollSentinel`, and `infinite-scroll.js` (manual `.pagination` removed). |
+| `views/index.html` | Main catalog page using `{{> subject-card}}` inside `#subjectsGrid` with `data-*` pagination/filter attributes, `#scrollSpinner`, `#scrollSentinel`, and `infinite-scroll.js` (manual `.pagination` and inline `#about` section removed). |
 | `views/detail.html` | Subject detail view with fallback cover placeholder when no image is set, AJAX subject delete form (`detail-subject.js`), test accordion (`{{> test-item}}`), and AJAX test creation form (`detail-tests.js`). |
 | `views/subject-form.html` | Shared Mustache form for creating and editing subjects with Bootstrap validation (`novalidate`, `.needs-validation`, `.invalid-feedback`), drag-and-drop image zone, live preview, "Quitar imagen" button, and hidden `removeImage` input. |
 | `views/subject-cards-fragment.html` | Wrapper view rendering `{{> subject-card}}` for `GET /subjects/page` AJAX responses without `mustache-express` partial cache collisions. |
 | `views/test-item-fragment.html` | Wrapper view rendering `{{> test-item}}` for test creation/edit AJAX responses without `mustache-express` partial cache collisions. |
 | `views/message.html` | Error page retained for non-AJAX 404 routes and unexpected page-level errors. |
-| `views/partials/modals.html` | Shared Bootstrap `#errorModal` and `#confirmModal` included on every page through `footer.html`. |
+| `views/partials/modals.html` | Shared Bootstrap `#errorModal`, `#confirmModal`, and `#aboutModal` ("Sobre nosotros") included on every page through `footer.html`. |
 | `views/partials/subject-card.html` | Reusable subject card partial with fallback placeholder when a subject has no cover image, shared by `index.html` and `subject-cards-fragment.html`. |
 | `views/partials/test-item.html` | Reusable test accordion item partial containing both the read-only view and the hidden inline edit form (replacing the removed `views/test-form.html` page). |
 | `views/partials/test-fields.html` | Shared test form fields partial updated for Bootstrap validation (`.invalid-feedback`, no inline `oninvalid` handlers), reused by both create and inline-edit test forms. |
-| `views/partials/head.html`, `navbar.html`, `footer.html` | Shared layout partials (`footer.html` now includes `{{> modals}}` and `bootstrap.bundle.min.js`). |
+| `views/partials/head.html`, `navbar.html`, `footer.html` | Shared layout partials (`navbar.html` renders dynamic `courseLinks` and opens `#aboutModal`; `footer.html` includes `{{> modals}}` and `bootstrap.bundle.min.js`). |
 
 #### Data & Static Assets (`data/`, `public/`)
 
@@ -470,7 +470,7 @@ Form page to create a new subject. It includes specific input fields for all its
 
 ### Demo Video
 
-* **YouTube Video:** *[Pending — replace with Practice 3 YouTube URL]*
+* **YouTube Video:** [Practice 3 Demo Video](https://youtu.be/_XIgYWBhG2E)
 
 ---
 
